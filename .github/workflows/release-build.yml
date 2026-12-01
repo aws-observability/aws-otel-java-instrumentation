@@ -160,8 +160,10 @@ jobs:
       # USER_MANAGED and waits for VALIDATED. Nothing is published here; publish-sdk publishes it.
       # publishToSonatype and stage must run on the same runner (the staging search is scoped to the runner IP).
       - name: Stage and validate Maven Central deployment
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-A restore: if: steps.release-state.outputs.maven_published != 'true'
+        if: ${{ false }} # TEST-GATE-A
         id: maven-stage
-        if: steps.release-state.outputs.maven_published != 'true'
         env:
           PUBLISH_TOKEN_USERNAME: ${{ secrets.PUBLISH_TOKEN_USERNAME }}
           PUBLISH_TOKEN_PASSWORD: ${{ secrets.PUBLISH_TOKEN_PASSWORD }}
@@ -252,7 +254,9 @@ jobs:
       # A dry run never publishes, so drop the staged deployment. Also drop it if this job fails after staging,
       # because publish-sdk will not run.
       - name: Drop staged Maven Central deployment
-        if: ${{ always() && steps.maven-stage.outputs.repository_key != '' && (inputs.dry_run || failure() || cancelled()) }}
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-A restore: if: ${{ always() && steps.maven-stage.outputs.repository_key != '' && (inputs.dry_run || failure() || cancelled()) }}
+        if: ${{ false }} # TEST-GATE-A
         env:
           PUBLISH_TOKEN_USERNAME: ${{ secrets.PUBLISH_TOKEN_USERNAME }}
           PUBLISH_TOKEN_PASSWORD: ${{ secrets.PUBLISH_TOKEN_PASSWORD }}
@@ -369,15 +373,25 @@ jobs:
           echo "exists=${PUBLIC}" >> "$GITHUB_OUTPUT"
 
       # Pushes the exact multi-arch archive that build-sdk built and tested. Never overwrites a published tag.
-      - name: Push image to public and private ECR
-        if: steps.ecr-check.outputs.exists != 'true'
+      - name: Push image to private ECR
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-A restore: if: steps.ecr-check.outputs.exists != 'true'
+        if: ${{ false }} # TEST-GATE-A
         run: |
-          "$RUNNER_TEMP/crane" push "$RUNNER_TEMP/oci-layout" "${PUBLIC_REPOSITORY}:v${VERSION}"
           "$RUNNER_TEMP/crane" push "$RUNNER_TEMP/oci-layout" "${PRIVATE_REPOSITORY}:v${VERSION}"
-          "$RUNNER_TEMP/crane" digest "${PUBLIC_REPOSITORY}:v${VERSION}"
           "$RUNNER_TEMP/crane" digest "${PRIVATE_REPOSITORY}:v${VERSION}"
 
+      - name: Push image to public ECR
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-B restore: if: steps.ecr-check.outputs.exists != 'true'
+        if: ${{ false }} # TEST-GATE-B
+        run: |
+          "$RUNNER_TEMP/crane" push "$RUNNER_TEMP/oci-layout" "${PUBLIC_REPOSITORY}:v${VERSION}"
+          "$RUNNER_TEMP/crane" digest "${PUBLIC_REPOSITORY}:v${VERSION}"
+
       - name: Tag platform images in private ECR
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-A
         env:
           REPO_NAME: adot-autoinstrumentation-java
         run: |
@@ -450,6 +464,8 @@ jobs:
       # The AWS Signer plugin (v1.0.2292) is only published at a "latest" URL, so it is pinned by its SHA256 checksum.
       # force_referrers_tag: 'false' stores the signature via the OCI Referrers API instead of a "sha256-<digest>" tag.
       - name: Sign public ECR image
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         uses: notaryproject/notation-action/sign@b6fee73110795d6793253c673bd723f12bcf9bbb # notation-action v1.2.2
         with:
           plugin_name: com.amazonaws.signer.notation.plugin
@@ -460,8 +476,10 @@ jobs:
           force_referrers_tag: 'false'
 
       - name: Publish Maven Central deployment
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-B restore: if: needs.build-sdk.outputs.maven_published != 'true'
+        if: ${{ false }} # TEST-GATE-B
         id: maven-publish
-        if: needs.build-sdk.outputs.maven_published != 'true'
         env:
           PUBLISH_TOKEN_USERNAME: ${{ secrets.PUBLISH_TOKEN_USERNAME }}
           PUBLISH_TOKEN_PASSWORD: ${{ secrets.PUBLISH_TOKEN_PASSWORD }}
@@ -471,7 +489,9 @@ jobs:
       # Plain git instead of Nebula `final`: in this build `release` depends on assemble and check, so `final`
       # would rebuild and re-test the SDK. The tag format matches earlier releases ("Release of X.Y.Z").
       - name: Push git tag v${{ env.VERSION }}
-        if: needs.build-sdk.outputs.tag_exists != 'true'
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-B restore: if: needs.build-sdk.outputs.tag_exists != 'true'
+        if: ${{ false }} # TEST-GATE-B
         env:
           SHA: ${{ github.sha }}
         run: |
@@ -481,6 +501,8 @@ jobs:
 
       # A tag push can be rejected without failing the job (seen in the v2.28.2 retry). Verify it.
       - name: Verify git tag v${{ env.VERSION }}
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         env:
           SHA: ${{ github.sha }}
         run: |
@@ -494,7 +516,9 @@ jobs:
 
       # Covers a failure or cancel inside this job before the Maven Central publish.
       - name: Drop unpublished Maven Central deployment
-        if: ${{ always() && needs.build-sdk.outputs.repository_key != '' && steps.maven-publish.outcome != 'success' }}
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-A restore: if: ${{ always() && needs.build-sdk.outputs.repository_key != '' && steps.maven-publish.outcome != 'success' }}
+        if: ${{ false }} # TEST-GATE-A
         env:
           PUBLISH_TOKEN_USERNAME: ${{ secrets.PUBLISH_TOKEN_USERNAME }}
           PUBLISH_TOKEN_PASSWORD: ${{ secrets.PUBLISH_TOKEN_PASSWORD }}
@@ -551,6 +575,8 @@ jobs:
           name: layer.zip
 
       - name: Upload to S3 and Sign
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-A
         continue-on-error: true
         run: |
           aws s3 mb s3://${{ env.BUCKET_NAME }}
@@ -585,6 +611,8 @@ jobs:
           fi
       
       - name: Publish Layer Version
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         run: |
           layerARN=$(
             aws lambda publish-layer-version \
@@ -609,6 +637,8 @@ jobs:
             --output json | jq -r '.Content.SigningProfileVersionArn'
 
       - name: public layer
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         run: |
           layerVersion=$(
             aws lambda list-layer-versions \
@@ -623,14 +653,18 @@ jobs:
             --action lambda:GetLayerVersion
 
       - name: upload layer arn artifact
-        if: ${{ success() }}
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-B restore: if: ${{ success() }}
+        if: ${{ false }} # TEST-GATE-B
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
         with:
           name: ${{ env.LAYER_NAME }}-${{ matrix.aws_region }}
           path: ${{ env.LAYER_NAME }}/${{ matrix.aws_region }}
 
       - name: clean s3
-        if: always()
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        # TEST-GATE-A restore: if: always()
+        if: ${{ false }} # TEST-GATE-A
         run: |
           aws s3 rb --force s3://${{ env.BUCKET_NAME }}
 
@@ -648,12 +682,16 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd #v3.1.2
       - name: download layerARNs
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 #v5.0.0
         with:
           pattern: ${{ env.LAYER_NAME }}-*
           path: ${{ env.LAYER_NAME }}
           merge-multiple: true
       - name: show layerARNs
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         run: |
           for file in ${{ env.LAYER_NAME }}/*
           do
@@ -661,6 +699,8 @@ jobs:
           cat $file
           done
       - name: generate layer-note
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         id: layer-note
         working-directory: ${{ env.LAYER_NAME }}
         run: |
@@ -679,6 +719,8 @@ jobs:
           } >> $GITHUB_OUTPUT
           cat layer-note
       - name: generate tf layer
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         working-directory: ${{ env.LAYER_NAME }}
         run: |
           echo "locals {" >> ../layer_arns.tf
@@ -694,6 +736,8 @@ jobs:
           terraform fmt layer_arns.tf
           cat layer_arns.tf
       - name: generate layer ARN constants for CDK
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         working-directory: ${{ env.LAYER_NAME }}
         run: |
           echo "{" > ../layer_cdk
@@ -732,6 +776,8 @@ jobs:
 
       # Publish to GitHub releases
       - name: Create GH release
+        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-A
         id: create_release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -813,6 +859,8 @@ jobs:
 
       # Lists the signatures attached to the image through the OCI Referrers API (public read, no credentials).
       - name: Verify public ECR image is signed
+        # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
+        if: ${{ false }} # TEST-GATE-B
         run: |
           OUT=$(notation ls "${PUBLIC_REPOSITORY}:v${VERSION}")
           echo "$OUT"
