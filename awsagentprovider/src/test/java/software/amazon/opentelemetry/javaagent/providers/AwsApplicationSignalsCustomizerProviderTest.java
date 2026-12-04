@@ -563,6 +563,60 @@ class AwsApplicationSignalsCustomizerProviderTest {
   }
 
   @Test
+  void testApplicationSignalsDefaultsTracesEndpointWhenNoEndpointSet() {
+    Map<String, String> overrides =
+        this.provider.customizeProperties(
+            DefaultConfigProperties.createFromMap(
+                Map.of(APPLICATION_SIGNALS_ENABLED_CONFIG, "true")));
+
+    assertEquals(
+        "http://localhost:4316/v1/traces", overrides.get(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
+  }
+
+  @Test
+  void testApplicationSignalsRespectsGenericOtlpEndpoint() {
+    // Per the OTLP exporter spec, the generic endpoint is the fallback for traces
+    Map<String, String> overrides =
+        this.provider.customizeProperties(
+            DefaultConfigProperties.createFromMap(
+                Map.of(
+                    APPLICATION_SIGNALS_ENABLED_CONFIG,
+                    "true",
+                    OTEL_EXPORTER_OTLP_ENDPOINT,
+                    "http://my-collector:4318")));
+
+    assertFalse(overrides.containsKey(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
+  }
+
+  @Test
+  void testApplicationSignalsPreservesSignalSpecificTracesEndpoint() {
+    Map<String, String> overrides =
+        this.provider.customizeProperties(
+            DefaultConfigProperties.createFromMap(
+                Map.of(
+                    APPLICATION_SIGNALS_ENABLED_CONFIG,
+                    "true",
+                    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
+                    "http://my-collector:4318/v1/traces",
+                    OTEL_EXPORTER_OTLP_ENDPOINT,
+                    "http://other-collector:4318")));
+
+    assertFalse(overrides.containsKey(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
+  }
+
+  @Test
+  void testApplicationSignalsTreatsEmptyGenericOtlpEndpointAsUnset() {
+    Map<String, String> overrides =
+        this.provider.customizeProperties(
+            DefaultConfigProperties.createFromMap(
+                Map.of(
+                    APPLICATION_SIGNALS_ENABLED_CONFIG, "true", OTEL_EXPORTER_OTLP_ENDPOINT, "")));
+
+    assertEquals(
+        "http://localhost:4316/v1/traces", overrides.get(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
+  }
+
+  @Test
   void testEnableApplicationSignalsSpanExporter() {
     customizeExporterTest(
         Map.of(

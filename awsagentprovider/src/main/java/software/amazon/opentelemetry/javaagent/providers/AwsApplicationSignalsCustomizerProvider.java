@@ -166,6 +166,7 @@ public final class AwsApplicationSignalsCustomizerProvider
   private static final String OTEL_AWS_APPLICATION_SIGNALS_EXPORTER_ENDPOINT =
       "otel.aws.application.signals.exporter.endpoint";
   private static final String OTEL_EXPORTER_OTLP_PROTOCOL = "otel.exporter.otlp.protocol";
+  static final String OTEL_EXPORTER_OTLP_ENDPOINT = "otel.exporter.otlp.endpoint";
   static final String OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = "otel.exporter.otlp.traces.endpoint";
   static final String OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = "otel.exporter.otlp.logs.endpoint";
   static final String OTEL_EXPORTER_OTLP_METRICS_ENDPOINT = "otel.exporter.otlp.metrics.endpoint";
@@ -289,7 +290,11 @@ public final class AwsApplicationSignalsCustomizerProvider
         if (configProps.getString(OTEL_EXPORTER_OTLP_PROTOCOL) == null) {
           propsOverride.put(OTEL_EXPORTER_OTLP_PROTOCOL, "http/protobuf");
         }
-        if (configProps.getString(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) == null) {
+        // Per the OTLP exporter spec, OTEL_EXPORTER_OTLP_ENDPOINT is the fallback when the
+        // signal-specific traces endpoint is not set, so only default to the local agent when
+        // neither is set. An empty generic endpoint is treated as unset.
+        if (configProps.getString(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) == null
+            && !isNonEmpty(configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT))) {
           propsOverride.put(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, "http://localhost:4316/v1/traces");
         }
         if (configProps.getString(OTEL_TRACES_SAMPLER) == null) {
