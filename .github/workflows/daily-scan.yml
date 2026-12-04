@@ -61,25 +61,35 @@ jobs:
           arguments: assemble -PlocalDocker=true
 
       # See http://jeremylong.github.io/DependencyCheck/dependency-check-cli/ for installation explanation
+      # Pinned: the legacy version feed (jeremylong.github.io/DependencyCheck/current.txt)
+      # is no longer maintained and still reports 12.1.0. 13.0.0 is signed with the same
+      # key imported in the command.
+      #
+      # OSS Index now sits behind the Sonatype Guide API, which 13.0.0 targets by default.
+      # The Guide token is passed as the password only: --ossIndexUsername is omitted because
+      # a username would send "user:token" basic auth instead of the ":token" form Guide expects.
+      # --ossIndexRemoteErrorWarnOnly keeps a Sonatype-side failure (rate limit, timeout) from
+      # aborting the scan before --failOnCVSS is evaluated; NVD findings still fail the build.
+      # Secrets are read from the environment rather than interpolated into the script.
       - name: Install and run dependency scan
         id: dep_scan
         if: always()
         uses: ./.github/actions/execute_and_retry
         with:
           command: 'gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys 259A55407DD6C00299E6607EFFDE55BE73A2D1ED &&
-                    VERSION=$(curl -s https://jeremylong.github.io/DependencyCheck/current.txt | head -n1 | cut -d" " -f1) &&
+                    VERSION=13.0.0 &&
                     curl -Ls "https://github.com/dependency-check/DependencyCheck/releases/download/v$VERSION/dependency-check-$VERSION-release.zip" --output dependency-check.zip &&
                     curl -Ls "https://github.com/dependency-check/DependencyCheck/releases/download/v$VERSION/dependency-check-$VERSION-release.zip.asc" --output dependency-check.zip.asc &&
                     gpg --verify dependency-check.zip.asc &&
                     unzip dependency-check.zip &&
-                    ./dependency-check/bin/dependency-check.sh --failOnCVSS 0 --nvdApiKey ${{ env.NVD_API_KEY_NVD_API_KEY }} --ossIndexUsername ${{ env.OSS_INDEX_USERNAME }} --ossIndexPassword ${{ env.OSS_INDEX_PASSWORD }} -s "otelagent/build/libs/aws-opentelemetry-agent-*-SNAPSHOT.jar"'
+                    ./dependency-check/bin/dependency-check.sh --failOnCVSS 0 --nvdApiKey "$NVD_API_KEY_NVD_API_KEY" --ossIndexPassword "$OSS_INDEX_NEW_API_TOKEN" --ossIndexRemoteErrorWarnOnly true -s "otelagent/build/libs/aws-opentelemetry-agent-*-SNAPSHOT.jar"'
           cleanup: 'rm -f ./dependency-check.zip && rm -f ./dependency-check.zip.asc && rm -rf ./dependency-check || true'
           max_retry: 5
           sleep_time: 60
 
       - name: Print dependency scan results on failure
-        if: ${{ steps.dep_scan.outcome != 'success' }}
-        run: less dependency-check-report.html
+        if: ${{ always() && steps.dep_scan.outcome != 'success' }}
+        run: cat dependency-check-report.html
 
       - name: Configure AWS credentials for image scan
         uses: aws-actions/configure-aws-credentials@a03048d87541d1d9fcf2ecf528a4a65ba9bd7838 #5.0.0
