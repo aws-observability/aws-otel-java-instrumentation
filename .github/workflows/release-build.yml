@@ -105,6 +105,19 @@ jobs:
           case "$MAVEN_RC" in 0) MAVEN_PUBLISHED=true ;; 1) MAVEN_PUBLISHED=false ;; *) echo "::error::Could not check Maven Central for ${VERSION}"; exit 1 ;; esac
           PUBLIC_ECR_EXISTS=$(.github/scripts/ecr-tag-exists.sh public "v${VERSION}")
 
+          # Never publish from a commit other than the one the release tag points at. Checked here, before
+          # anything is built or published, instead of only after the publish (the "Verify git tag" step).
+          if [ "$TAG_EXISTS" = true ]; then
+            TAGGED=$(git ls-remote --tags origin "refs/tags/v${VERSION}^{}" | cut -f1)
+            [ -n "$TAGGED" ] || TAGGED=$(git ls-remote --tags origin "refs/tags/v${VERSION}" | cut -f1)
+            if [ "$TAGGED" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag v${VERSION} points at ${TAGGED}, but this run is for ${GITHUB_SHA}. Run the release from the tagged commit, or use a new version."
+              exit 1
+            fi
+          elif [ "$MAVEN_PUBLISHED" = true ] || [ "$PUBLIC_ECR_EXISTS" = true ]; then
+            echo "::warning::v${VERSION} is already on Maven Central (${MAVEN_PUBLISHED}) or public ECR (${PUBLIC_ECR_EXISTS}), but there is no git tag. Those artifacts came from an earlier run, possibly from a different commit than ${GITHUB_SHA}; check before continuing."
+          fi
+
           if [ "$TAG_EXISTS" = true ] && [ "$MAVEN_PUBLISHED" = true ] && [ "$PUBLIC_ECR_EXISTS" = true ]; then
             echo "::error::v${VERSION} is already released (git tag, Maven Central and public ECR all exist)."
             exit 1
@@ -368,34 +381,44 @@ jobs:
         with:
           registry: ${{ env.PRIVATE_REGISTRY }}
 
+      # Checked live (not from build-sdk outputs), so it is correct on "Re-run failed jobs" too.
+      # A half-finished push (only one repository has the tag) is completed by the two push steps below.
       - name: Check for existing images in ECR
         id: ecr-check
-        env:
-          PUBLIC_EXISTS: ${{ needs.build-sdk.outputs.public_ecr_exists }}
         run: |
           PUBLIC=$(.github/scripts/ecr-tag-exists.sh public "v${VERSION}")
           PRIVATE=$(.github/scripts/ecr-tag-exists.sh private "v${VERSION}")
-          if [ "$PUBLIC" != "$PRIVATE" ]; then
-            echo "::error::v${VERSION} exists in only one ECR repository (public=${PUBLIC}, private=${PRIVATE}). Resolve manually before retrying."
-            exit 1
+          echo "ECR v${VERSION}: public=${PUBLIC} private=${PRIVATE}"
+          if [ "$PUBLIC" = true ] && [ "$PRIVATE" = true ]; then
+            echo "::warning::v${VERSION} already exists in public and private ECR; skipping the image push."
           fi
-          if [ "$PUBLIC" = true ]; then
-            echo "::warning::v${VERSION} already exists in public and private ECR; skipping the image push (build-sdk saw public=${PUBLIC_EXISTS})."
-          fi
-          echo "exists=${PUBLIC}" >> "$GITHUB_OUTPUT"
+          {
+            echo "public_exists=${PUBLIC}"
+            echo "private_exists=${PRIVATE}"
+          } >> "$GITHUB_OUTPUT"
 
-      # Pushes the exact multi-arch archive that build-sdk built and tested. Never overwrites a published tag.
+      # Private ECR follows public ECR, so both always hold the same image:
+      # - public missing: push the tested archive (overwriting a private tag left by a half-finished run)
+      # - public present, private missing: copy the published public image into private
+      # The public tag itself is never overwritten.
       - name: Push image to private ECR
         # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
-        # TEST-GATE-A restore: if: steps.ecr-check.outputs.exists != 'true'
+        # TEST-GATE-A restore: if: steps.ecr-check.outputs.public_exists != 'true' || steps.ecr-check.outputs.private_exists != 'true'
         if: ${{ false }} # TEST-GATE-A
+        env:
+          PUBLIC_EXISTS: ${{ steps.ecr-check.outputs.public_exists }}
         run: |
-          "$RUNNER_TEMP/crane" push "$RUNNER_TEMP/oci-layout" "${PRIVATE_REPOSITORY}:v${VERSION}"
+          if [ "$PUBLIC_EXISTS" = true ]; then
+            echo "Public v${VERSION} exists but private does not; copying public to private."
+            "$RUNNER_TEMP/crane" copy "${PUBLIC_REPOSITORY}:v${VERSION}" "${PRIVATE_REPOSITORY}:v${VERSION}"
+          else
+            "$RUNNER_TEMP/crane" push "$RUNNER_TEMP/oci-layout" "${PRIVATE_REPOSITORY}:v${VERSION}"
+          fi
           "$RUNNER_TEMP/crane" digest "${PRIVATE_REPOSITORY}:v${VERSION}"
 
       - name: Push image to public ECR
         # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
-        # TEST-GATE-B restore: if: steps.ecr-check.outputs.exists != 'true'
+        # TEST-GATE-B restore: if: steps.ecr-check.outputs.public_exists != 'true'
         if: ${{ false }} # TEST-GATE-B
         run: |
           "$RUNNER_TEMP/crane" push "$RUNNER_TEMP/oci-layout" "${PUBLIC_REPOSITORY}:v${VERSION}"
@@ -489,24 +512,30 @@ jobs:
 
       - name: Publish Maven Central deployment
         # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
-        # TEST-GATE-B restore: if: needs.build-sdk.outputs.maven_published != 'true'
+        # TEST-GATE-B restore: if: needs.build-sdk.outputs.deployment_id != ''
         if: ${{ false }} # TEST-GATE-B
         id: maven-publish
         env:
           PUBLISH_TOKEN_USERNAME: ${{ secrets.PUBLISH_TOKEN_USERNAME }}
           PUBLISH_TOKEN_PASSWORD: ${{ secrets.PUBLISH_TOKEN_PASSWORD }}
           DEPLOYMENT_ID: ${{ needs.build-sdk.outputs.deployment_id }}
-        run: .github/scripts/maven-central-deployment.sh publish "$DEPLOYMENT_ID"
+        # `publish` checks Maven Central and the deployment state live, so a "Re-run failed jobs" after the
+        # version was already published (or is still publishing) succeeds instead of failing.
+        run: .github/scripts/maven-central-deployment.sh publish "$DEPLOYMENT_ID" "$VERSION"
 
       # Plain git instead of Nebula `final`: in this build `release` depends on assemble and check, so `final`
       # would rebuild and re-test the SDK. The tag format matches earlier releases ("Release of X.Y.Z").
       - name: Push git tag v${{ env.VERSION }}
         # TEST-GATE-B: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
-        # TEST-GATE-B restore: if: needs.build-sdk.outputs.tag_exists != 'true'
         if: ${{ false }} # TEST-GATE-B
         env:
           SHA: ${{ github.sha }}
+        # Checked live (not from build-sdk outputs), so "Re-run failed jobs" after the tag was pushed skips it.
         run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+            echo "Tag v${VERSION} already exists; the next step checks that it points at ${SHA}."
+            exit 0
+          fi
           git -c user.name="ADOT Patch workflow" -c user.email="adot-patch-workflow@github.com" \
             tag -a "v${VERSION}" -m "Release of ${VERSION}" "$SHA"
           git push origin "refs/tags/v${VERSION}"
@@ -526,17 +555,8 @@ jobs:
           fi
           echo "Tag v${VERSION} points at ${SHA}"
 
-      # Covers a failure or cancel inside this job before the Maven Central publish.
-      - name: Drop unpublished Maven Central deployment
-        # TEST-GATE-A: disabled for staged testing (proposal §3.1). Remove this gate to re-enable.
-        # TEST-GATE-A restore: if: ${{ always() && needs.build-sdk.outputs.repository_key != '' && steps.maven-publish.outcome != 'success' }}
-        if: ${{ false }} # TEST-GATE-A
-        env:
-          PUBLISH_TOKEN_USERNAME: ${{ secrets.PUBLISH_TOKEN_USERNAME }}
-          PUBLISH_TOKEN_PASSWORD: ${{ secrets.PUBLISH_TOKEN_PASSWORD }}
-          REPOSITORY_KEY: ${{ needs.build-sdk.outputs.repository_key }}
-          DEPLOYMENT_ID: ${{ needs.build-sdk.outputs.deployment_id }}
-        run: .github/scripts/maven-central-deployment.sh drop "$REPOSITORY_KEY" "$DEPLOYMENT_ID"
+      # No staging drop in this job: a failure here must keep the VALIDATED deployment, so that
+      # "Re-run failed jobs" can still publish it. To abandon a release instead, drop it by hand (RELEASING.md).
 
   publish-layer-prod:
     runs-on:

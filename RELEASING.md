@@ -42,14 +42,19 @@ A real release builds and validates everything in `build-sdk` first. Only then d
 push the tested image to ECR, sign it, publish the validated Maven Central deployment and push the
 git tag. After that, the Lambda layer is published and the GitHub release is drafted.
 
-**Retries:** if a real release fails partway, run the workflow again with the same version.
-- Anything already published is detected and skipped: the ECR image, the Maven Central version and
-  the git tag.
-- An ECR tag that already exists is never overwritten.
-- A staged Maven Central deployment that wasn't published is dropped automatically.
+**Retries:** if a real release fails partway, pick the retry that fits the failed job.
 
-  If a run is cancelled between `build-sdk` and `publish-sdk`, drop the leftover staging repository
-  by hand: `.github/scripts/maven-central-deployment.sh drop <repository_key>`.
+| Failed job | Retry |
+|---|---|
+| `build-sdk` or `build-layer` | Start a **new run** with the same version (nothing is public yet) |
+| `publish-sdk` | **"Re-run failed jobs"** on the same run. Each step checks the live state first: an ECR tag, the Maven Central version and the git tag that already exist are skipped, and a half-finished ECR push (only one repository has the tag) is completed. The staged Maven Central deployment is kept so the re-run can publish it. |
+| `publish-layer-prod`, `generate-lambda-release-note`, `publish-github` | **"Re-run failed jobs"**. A new run stops at "already released" once the tag, Maven Central and public ECR all exist. |
+| The fix needs a code or workflow change | Start a **new run** from the fixed branch. If `publish-sdk` had already staged the deployment, drop it first (see below). |
+
+- A published ECR tag is never overwritten. Private ECR always follows public ECR.
+- A retry must use the same commit as the first attempt. If `v<version>` already exists and points at another commit, `build-sdk` stops before building anything. If Maven Central or public ECR already has the version but there is no git tag, the run shows a warning: those artifacts came from an earlier run, possibly from another commit, so check them before approving.
+- A staged Maven Central deployment is dropped automatically on a dry run, or when `build-sdk` fails after staging. It is **not** dropped when `publish-sdk` fails, so that a re-run can still publish it.
+- To abandon a release, or before starting a new run after `publish-sdk` failed or a cancel between `build-sdk` and `publish-sdk`, drop the leftover staging repository by hand: `.github/scripts/maven-central-deployment.sh drop <repository_key> [deployment_id]`. Both values are in the `build-sdk` job outputs of the failed run.
 
 ## Announcement
    

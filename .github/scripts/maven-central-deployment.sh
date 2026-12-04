@@ -16,8 +16,10 @@
 #       Uploads the open staging repository created by `./gradlew publishToSonatype` (same runner IP)
 #       to the Central Portal as a USER_MANAGED deployment and waits for validation (signatures, POMs,
 #       checksums). Nothing is published. Writes repository_key and deployment_id to $GITHUB_OUTPUT.
-#   maven-central-deployment.sh publish <deployment_id>
+#   maven-central-deployment.sh publish <deployment_id> [version]
 #       Publishes a VALIDATED deployment to Maven Central. Irreversible once it reaches PUBLISHING.
+#       Safe to repeat: succeeds if <version> is already on Maven Central or the deployment is already
+#       PUBLISHING/PUBLISHED.
 #   maven-central-deployment.sh drop <repository_key> [deployment_id]
 #       Cleans up an unpublished deployment: drops the staging repository and, if VALIDATED, the Portal
 #       deployment. FAILED deployments are kept in the Portal for troubleshooting.
@@ -121,12 +123,19 @@ stage() {
 }
 
 publish() {
-  local deployment_id="$1" state="" waited=0
+  local deployment_id="$1" version="${2:-}" state="" waited=0
+  # Safe to repeat ("Re-run failed jobs"): an already published or publishing version is a success.
+  if [[ -n "$version" ]] && is_published "$version"; then
+    log "${version} is already on Maven Central; nothing to publish."
+    return 0
+  fi
   state="$(deployment_state "$deployment_id")"
-  [[ "$state" == "VALIDATED" ]] || die "Deployment $deployment_id is $state, expected VALIDATED"
-
-  log "Publishing deployment $deployment_id to Maven Central"
-  expect 204 "$(api POST "$PORTAL_API/api/v1/publisher/deployment/$deployment_id")" "Publish deployment"
+  case "$state" in
+    VALIDATED) log "Publishing deployment $deployment_id to Maven Central"
+               expect 204 "$(api POST "$PORTAL_API/api/v1/publisher/deployment/$deployment_id")" "Publish deployment" ;;
+    PUBLISHING|PUBLISHED) log "Deployment $deployment_id is already $state" ;;
+    *) die "Deployment $deployment_id is $state, expected VALIDATED. It was probably dropped; start a new run instead of re-running this job." ;;
+  esac
 
   while true; do
     state="$(deployment_state "$deployment_id")"
@@ -181,7 +190,7 @@ check_credentials() {
 cmd="${1:-}"; shift || true
 case "$cmd" in
   stage)        [[ $# -eq 1 ]] || die "usage: $0 stage <version>"; init_auth; stage "$1" ;;
-  publish)      [[ $# -eq 1 ]] || die "usage: $0 publish <deployment_id>"; init_auth; publish "$1" ;;
+  publish)      [[ $# -ge 1 && $# -le 2 ]] || die "usage: $0 publish <deployment_id> [version]"; init_auth; publish "$@" ;;
   drop)         [[ $# -ge 1 ]] || die "usage: $0 drop <repository_key> [deployment_id]"; init_auth; drop "$@" ;;
   is-published) [[ $# -eq 1 ]] || die "usage: $0 is-published <version>"; is_published "$1" ;;
   check-credentials) init_auth; check_credentials ;;
