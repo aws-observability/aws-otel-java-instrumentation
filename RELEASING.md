@@ -28,9 +28,33 @@ After the release branches have been created in this repository and the [aws-ote
 You will see a button that says "Run workflow". Press the button, enter the version number you want
 to release in the input field that pops up, and then press "Run workflow".
 
-This triggers the release process, which builds the artifacts, updates the README with the new
-version numbers, commits the change to the README, publishes the artifacts, creates and pushes
-a git tag with the version number, and drafts a release with the agent artifact attached.
+To rehearse a release first, check the **dry run** checkbox (it is unchecked by default). A dry run needs the `Release` approval and then runs
+`build-sdk` and `build-layer` only:
+- builds and tests the agent and the Lambda layer
+- signs and uploads the Maven Central deployment to staging, waits until Sonatype reports it
+  `VALIDATED`, then drops it
+- builds the multi-arch image as an OCI archive and tests it
+
+It publishes nothing: no ECR image, Maven Central version, git tag, Lambda layer or GitHub release.
+We recommend a dry run before each release. When it passes, run the workflow again with **dry run** unchecked.
+
+A real release builds and validates everything in `build-sdk` first. Only then does `publish-sdk`
+push the tested image to ECR, sign it, publish the validated Maven Central deployment and push the
+git tag. After that, the Lambda layer is published and the GitHub release is drafted.
+
+**Retries:** if a real release fails partway, pick the retry that fits the failed job.
+
+| Failed job | Retry |
+|---|---|
+| `build-sdk` or `build-layer` | Start a **new run** with the same version (nothing is public yet) |
+| `publish-sdk` | **"Re-run failed jobs"** on the same run. Each step checks the live state first: an ECR tag, the Maven Central version and the git tag that already exist are skipped, and a half-finished ECR push (only one repository has the tag) is completed. The staged Maven Central deployment is kept so the re-run can publish it. |
+| `publish-layer-prod`, `generate-lambda-release-note`, `publish-github` | **"Re-run failed jobs"**. A new run stops at "already released" once the tag, Maven Central and public ECR all exist. |
+| The fix needs a code or workflow change | Start a **new run** from the fixed branch. If `publish-sdk` had already staged the deployment, drop it first (see below). |
+
+- A published ECR tag is never overwritten. Private ECR always follows public ECR.
+- A retry must use the same commit as the first attempt. If `v<version>` already exists and points at another commit, `build-sdk` stops before building anything. If Maven Central or public ECR already has the version but there is no git tag, the run shows a warning: those artifacts came from an earlier run, possibly from another commit, so check them before approving.
+- A staged Maven Central deployment is dropped automatically on a dry run, or when `build-sdk` fails after staging. It is **not** dropped when `publish-sdk` fails, so that a re-run can still publish it.
+- To abandon a release, or before starting a new run after `publish-sdk` failed or a cancel between `build-sdk` and `publish-sdk`, drop the leftover staging repository by hand: `.github/scripts/maven-central-deployment.sh drop <repository_key> [deployment_id]`. Both values are in the `build-sdk` job outputs of the failed run.
 
 ## Announcement
    
