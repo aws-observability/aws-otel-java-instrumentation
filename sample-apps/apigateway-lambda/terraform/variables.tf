@@ -29,6 +29,12 @@ variable "adot_layer_arn" {
   default     = null
 }
 
+variable "lambda_role_arn" {
+  type        = string
+  description = "ARN of an existing IAM role to use as the Lambda execution role. If empty, a new role is created."
+  default     = ""
+}
+
 ## API Gateway related configurations
 variable "api_gateway_name" {
   type        = string
