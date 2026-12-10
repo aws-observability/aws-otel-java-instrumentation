@@ -18,8 +18,10 @@ package software.amazon.opentelemetry.javaagent.providers;
 import io.opentelemetry.api.trace.SpanId;
 import io.opentelemetry.api.trace.TraceId;
 import io.opentelemetry.sdk.trace.IdGenerator;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Logger;
 
 /**
  * An {@link IdGenerator} that produces AWS X-Ray compatible trace IDs and span IDs from a
@@ -36,11 +38,20 @@ import java.util.concurrent.TimeUnit;
  * the leading 4 bytes of an X-Ray trace ID are time-derived. Colliding IDs make X-Ray and
  * CloudWatch merge or drop segments, with nothing logged.
  *
- * <p>Lambda reseeds the kernel entropy pools on restore, so {@code new SecureRandom()} - backed by
- * the {@code NativePRNG} algorithm on the Lambda managed runtimes - keeps producing unique values
- * after a restore without any runtime hook. See <a
- * href="https://docs.aws.amazon.com/lambda/latest/dg/snapstart-uniqueness.html">Handling uniqueness
- * with Lambda SnapStart</a>.
+ * <p>Lambda reseeds the kernel entropy pools on restore, so a {@code NativePRNG}-family {@link
+ * SecureRandom} - which reads {@code /dev/urandom} on every call rather than keeping generator
+ * state on the heap - keeps producing unique values after a restore without any runtime hook. See
+ * <a href="https://docs.aws.amazon.com/lambda/latest/dg/snapstart-uniqueness.html">Handling
+ * uniqueness with Lambda SnapStart</a>, which also notes that the {@code DRBG} and {@code SHA1PRNG}
+ * algorithms do <em>not</em> guarantee unique values after a restore.
+ *
+ * <p>The algorithm is requested by name rather than taken from {@code new SecureRandom()}. The
+ * no-arg constructor returns whichever {@code SecureRandom} the security providers rank first, and
+ * that is only {@code NativePRNG} while the configured seed source is exactly {@code
+ * file:/dev/random} or {@code file:/dev/urandom}. A JVM started with the common startup-tuning flag
+ * {@code -Djava.security.egd=file:/dev/./urandom} (note the {@code /./}) fails that string match
+ * and ranks {@code DRBG} first instead, whose state is heap-resident and snapshot-captured - which
+ * would silently reintroduce the very bug this class exists to fix.
  *
  * <p>Trace IDs keep the X-Ray layout of {@code AwsXrayIdGenerator}: the first 4 bytes are the Unix
  * epoch time in seconds, and the remaining 12 bytes are random.
@@ -50,15 +61,42 @@ final class SnapStartSafeAwsXrayIdGenerator implements IdGenerator {
   private static final SnapStartSafeAwsXrayIdGenerator INSTANCE =
       new SnapStartSafeAwsXrayIdGenerator();
 
+  private static final Logger logger =
+      Logger.getLogger(SnapStartSafeAwsXrayIdGenerator.class.getName());
+
+  /**
+   * Preferred first. Both read {@code /dev/urandom} for {@code nextBytes}, but {@code
+   * NativePRNGNonBlocking} also avoids {@code /dev/random} for seeding, so it can never block.
+   */
+  private static final String[] SNAPSHOT_SAFE_ALGORITHMS = {"NativePRNGNonBlocking", "NativePRNG"};
+
   /**
    * One CSPRNG per thread. {@code SecureRandom#nextBytes} is synchronized, and a single shared
    * instance would serialize span creation across threads.
    */
   private static final ThreadLocal<SecureRandom> RANDOM =
-      ThreadLocal.withInitial(SecureRandom::new);
+      ThreadLocal.withInitial(SnapStartSafeAwsXrayIdGenerator::newSecureRandom);
 
   static SnapStartSafeAwsXrayIdGenerator getInstance() {
     return INSTANCE;
+  }
+
+  // Visible for testing.
+  static SecureRandom newSecureRandom() {
+    for (String algorithm : SNAPSHOT_SAFE_ALGORITHMS) {
+      try {
+        return SecureRandom.getInstance(algorithm);
+      } catch (NoSuchAlgorithmException e) {
+        // Try the next one. Expected on platforms without /dev/urandom, e.g. Windows.
+      }
+    }
+    SecureRandom fallback = new SecureRandom();
+    logger.warning(
+        "No NativePRNG SecureRandom available; falling back to "
+            + fallback.getAlgorithm()
+            + ". Trace and span IDs may repeat across Lambda SnapStart restores. Avoid setting"
+            + " -Djava.security.egd to a value other than file:/dev/urandom or file:/dev/random.");
+    return fallback;
   }
 
   private SnapStartSafeAwsXrayIdGenerator() {}

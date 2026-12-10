@@ -16,6 +16,7 @@
 package software.amazon.opentelemetry.javaagent.providers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.common.primitives.Ints;
 import io.opentelemetry.api.trace.SpanId;
@@ -24,6 +25,7 @@ import io.opentelemetry.sdk.trace.IdGenerator;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -37,6 +39,23 @@ import org.junit.jupiter.api.Test;
 class SnapStartSafeAwsXrayIdGeneratorTest {
 
   private final IdGenerator generator = SnapStartSafeAwsXrayIdGenerator.getInstance();
+
+  /**
+   * The whole point of the class is the algorithm, not merely "some SecureRandom". {@code new
+   * SecureRandom()} silently yields heap-stateful DRBG when the JVM runs with {@code
+   * -Djava.security.egd=file:/dev/./urandom}, which would reintroduce the SnapStart bug. The
+   * egd-flagged variant of this test task pins exactly that case.
+   */
+  @Test
+  void usesSnapshotSafeNativePrngAlgorithm() {
+    String algorithm = SnapStartSafeAwsXrayIdGenerator.newSecureRandom().getAlgorithm();
+    assumeTrue(
+        !System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows"),
+        "NativePRNG requires /dev/urandom");
+    assertThat(algorithm).startsWith("NativePRNG");
+    // Explicitly rule out the two algorithms AWS documents as NOT snapshot-safe.
+    assertThat(algorithm).isNotEqualTo("DRBG").isNotEqualTo("SHA1PRNG");
+  }
 
   @Test
   void generatesValidTraceIdWithXrayEpochPrefix() {
