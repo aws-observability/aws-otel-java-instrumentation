@@ -80,6 +80,20 @@ Add the jar to the agent's extensions list:
 OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
 ```
 
+#### With the ADOT Java agent and Application Signals
+
+Application Signals sets `OTEL_METRICS_EXPORTER=none` by default, which keeps the plugin inert. To
+emit span metrics next to the Application Signals metrics, enable an OTLP metrics exporter:
+
+```
+OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true
+OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
+OTEL_METRICS_EXPORTER=otlp
+OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://<cloudwatch-agent-host>:4318/v1/metrics
+```
+
+See [Application Signals with OpenTelemetry span metrics](../docs/application-signals-span-metrics.md).
+
 ### 2. Spring Boot starter
 
 Put the jar on the classpath of a Spring Boot 3 app that uses the OpenTelemetry Spring Boot starter.
@@ -131,10 +145,12 @@ cost are unchanged. Your `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` setti
 - **One OpenTelemetry instance per classloader.** The plugin binds to the first OpenTelemetry
   instance it sees and records all span metrics through that instance's `MeterProvider`. If an
   application builds more than one SDK in the same classloader, span metrics use the first one.
-- **Requires a configured metrics pipeline.** If the host has no metrics pipeline (e.g.
-  `OTEL_METRICS_EXPORTER=none` or a `MeterProvider` with no reader), the plugin stays inert: it
+- **Requires a configured metrics pipeline.** If the host has no metrics pipeline
+  (`OTEL_METRICS_EXPORTER=none`, or a `MeterProvider` with no reader), the plugin stays inert: it
   records nothing and does not mark spans, so downstream span-metric generation still produces the
-  metrics from the sampled spans. Configure a metrics exporter to get in-process span metrics.
+  metrics from the sampled spans. Under `OTEL_METRICS_EXPORTER=none` this holds even when the host
+  keeps a reader of its own (as the ADOT Java agent does with Application Signals). Configure a
+  metrics exporter to get in-process span metrics.
 - **Declarative (file-based) SDK configuration is not supported.** When the SDK is built from a
   declarative configuration file (`OTEL_EXPERIMENTAL_CONFIG_FILE` / `otel.experimental.config.file`),
   the autoconfigure customizer and post-build hooks the plugin relies on do not run, so the plugin
