@@ -41,13 +41,29 @@ their defaults.
   after it and does not wrap the sampler again. Trace export still honors the configured sampling
   rate.
 - **Other metrics on the OTLP exporter.** With `OTEL_METRICS_EXPORTER=otlp` the standard metrics
-  pipeline exports every metric the agent produces, not only span metrics: for example HTTP
-  instrumentation metrics (`http.server.request.duration`) and, with Application Signals runtime
-  metrics enabled (the default), the JVM runtime metrics. The runtime metrics are therefore exported
-  twice: to the Application Signals endpoint (`:4316`) as before, and to the OTLP metrics endpoint.
-  Set `OTEL_AWS_APPLICATION_SIGNALS_RUNTIME_ENABLED=false` if you only want them on one path, or
-  drop unwanted instrumentation metrics with the usual OpenTelemetry settings (for example
-  `OTEL_INSTRUMENTATION_<NAME>_ENABLED=false`).
+  pipeline exports every metric the agent produces, not only span metrics, as it does for any
+  OpenTelemetry Java agent with that setting. This includes:
+  - instrumentation metrics such as `http.server.request.duration` and `http.client.request.duration`;
+  - the upstream JVM runtime metrics (`jvm.*`, scope `io.opentelemetry.runtime-telemetry-java8`);
+  - the Application Signals JMX runtime metrics (`jvm.*`, scope `io.opentelemetry.jmx`). These are
+    exported twice: to the Application Signals endpoint (`:4316`) as before, and to the OTLP metrics
+    endpoint;
+  - OTLP exporter self-telemetry (`otlp.exporter.seen`, `otlp.exporter.exported`, scope
+    `io.opentelemetry.exporters.otlp-http`).
+
+  Use the usual OpenTelemetry settings to trim what you do not need, for example
+  `OTEL_INSTRUMENTATION_RUNTIME_TELEMETRY_ENABLED=false` for the upstream JVM metrics.
+
+## Check that both metric sets arrive
+
+- Application Signals metrics: namespace `ApplicationSignals`, for example
+  `aws cloudwatch list-metrics --namespace ApplicationSignals --dimensions Name=Service,Value=<service>`.
+- Span metrics, when the CloudWatch agent forwards OTLP metrics to the CloudWatch OTLP metrics
+  endpoint: query them with PromQL, for example
+  `{"traces.span.metrics.calls", "@resource.service.name"="<service>"}`. The series carry
+  `"@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics"`. `traces.span.metrics.calls` is a
+  cumulative counter.
+- Spans in AWS X-Ray carry the `aws.otel.span.metrics.schema` attribute.
 
 ## Not covered
 
