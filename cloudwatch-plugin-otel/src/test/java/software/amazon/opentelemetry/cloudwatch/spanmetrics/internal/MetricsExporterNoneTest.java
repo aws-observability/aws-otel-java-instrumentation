@@ -26,9 +26,12 @@ import io.opentelemetry.sdk.metrics.InstrumentSelector;
 import io.opentelemetry.sdk.metrics.View;
 import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
-import io.opentelemetry.sdk.trace.ReadableSpan;
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +50,7 @@ class MetricsExporterNoneTest {
   private static final AttributeKey<String> SCHEMA_ATTR =
       AttributeKey.stringKey("aws.otel.span.metrics.schema");
 
+  private final InMemorySpanExporter spanExporter = InMemorySpanExporter.create();
   private OpenTelemetrySdk sdk;
 
   @BeforeEach
@@ -70,7 +74,9 @@ class MetricsExporterNoneTest {
     Span span = sdk.getTracer("test").spanBuilder("op").startSpan();
     span.end();
 
-    assertThat(((ReadableSpan) span).toSpanData().getAttributes().get(SCHEMA_ATTR)).isNull();
+    List<SpanData> spans = spanExporter.getFinishedSpanItems();
+    assertThat(spans).hasSize(1);
+    assertThat(spans.get(0).getAttributes().get(SCHEMA_ATTR)).isNull();
     Collection<MetricData> metrics = reader.collectAllMetrics();
     assertThat(metrics).noneMatch(m -> m.getName().startsWith("traces.span.metrics."));
   }
@@ -85,7 +91,7 @@ class MetricsExporterNoneTest {
     span.end();
   }
 
-  private static OpenTelemetrySdk buildSdk(
+  private OpenTelemetrySdk buildSdk(
       String metricsExporter, String sampler, InMemoryMetricReader reader) {
     Map<String, String> props = new HashMap<>();
     props.put("otel.metrics.exporter", metricsExporter);
@@ -94,6 +100,10 @@ class MetricsExporterNoneTest {
     props.put("otel.traces.sampler", sampler);
     return AutoConfiguredOpenTelemetrySdk.builder()
         .addPropertiesSupplier(() -> props)
+        // Register a real span processor so spans are recorded: newer SDKs hand out a
+        // non-recording PropagatedSpan when the tracer provider has no span processors.
+        .addTracerProviderCustomizer(
+            (builder, config) -> builder.addSpanProcessor(SimpleSpanProcessor.create(spanExporter)))
         .addMeterProviderCustomizer(
             (builder, config) ->
                 builder
