@@ -25,6 +25,12 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
   captured in the snapshot, so every execution environment restored from it replayed the same ID
   sequence, producing colliding span IDs and, within the same second, colliding trace IDs. Set
   `OTEL_AWS_SNAPSTART_SAFE_ID_GENERATOR_ENABLED` to override the default (on in Lambda, off elsewhere)
+- fix: with Application Signals enabled, do not wrap the sampler again when it already records every span
+  (for example when the CloudWatch plugin for OpenTelemetry is loaded as an extension), and warn when the
+  X-Ray remote sampler was wrapped by another customizer before ADOT could configure adaptive sampling.
+  Document running Application Signals with the plugin's OpenTelemetry span metrics
+  ([docs](docs/application-signals-span-metrics.md))
+
 - fix: in Lambda, treat empty `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` values as
   unset, so traces fall back to the X-Ray UDP exporter again instead of being dropped
   ([#1500](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1500))
