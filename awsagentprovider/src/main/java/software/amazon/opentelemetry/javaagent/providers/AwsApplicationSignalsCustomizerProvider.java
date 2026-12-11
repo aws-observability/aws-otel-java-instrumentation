@@ -394,7 +394,7 @@ public final class AwsApplicationSignalsCustomizerProvider
     // exporter's own default endpoint applies instead.
     if (OTEL_EXPORTER_HTTP_PROTOBUF_PROTOCOL.equals(metricsProtocol)
         && configProps.getString(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) == null
-        && configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT) == null) {
+        && !isNonEmpty(configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT))) {
       propsOverride.put(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, DEFAULT_SPAN_METRICS_ENDPOINT);
     }
   }
