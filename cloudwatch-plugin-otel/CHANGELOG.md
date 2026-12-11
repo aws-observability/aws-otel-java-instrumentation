@@ -9,7 +9,8 @@
 * Fix span metrics silently lost when `otel.metrics.exporter=none` while the host still has a metrics
   reader of its own (for example the ADOT Java agent with Application Signals, which keeps a reader for
   its runtime metrics and drops all other instruments). The plugin marked spans with
-  `aws.otel.span.metrics.schema`, so downstream generation skipped them, while its metrics were dropped.
+  `aws.otel.span.metrics.schema`, so the CloudWatch backend skipped them when generating span metrics,
+  while the plugin's own metrics were dropped.
   Under `none` the plugin now does not wrap the sampler or register its span processor.
 * The plugin's customizer now runs after all other autoconfigure customizers, so it wraps the fully
   configured sampler (the ADOT Java agent expects to see the AWS X-Ray remote sampler), and it no longer
