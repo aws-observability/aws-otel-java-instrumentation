@@ -38,6 +38,12 @@ dependencyResolutionManagement {
   }
 }
 
+// The CloudWatch plugin for OpenTelemetry is a standalone build, published on its own version. It is
+// included here so the agent can bundle it (see otelagent/build.gradle.kts) and awsagentprovider can
+// compile against it; Gradle substitutes software.amazon.opentelemetry:cloudwatch-plugin-otel with
+// this build's output.
+includeBuild("cloudwatch-plugin-otel")
+
 include(":awsagentprovider")
 include(":awspropagator")
 include(":dependencyManagement")

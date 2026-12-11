@@ -2,6 +2,20 @@
 
 ### Unreleased
 
+* Add `SpanMetrics.disableAutoConfiguration()` for distributions that bundle the plugin and wire
+  `SpanMetricsProcessor` themselves (the ADOT Java agent with `CLOUDWATCH_APM_MODE=dual` or `v2`).
+  The plugin's autoconfigure customizer then neither wraps the sampler nor adds a span processor, so
+  loading the plugin again as a javaagent extension does not double the span metrics.
+* Fix span metrics silently lost when `otel.metrics.exporter=none` while the host still has a metrics
+  reader of its own (for example the ADOT Java agent with Application Signals, which keeps a reader for
+  its runtime metrics and drops all other instruments). The plugin marked spans with
+  `aws.otel.span.metrics.schema`, so the CloudWatch backend skipped them when generating span metrics,
+  while the plugin's own metrics were dropped.
+  Under `none` the plugin now does not wrap the sampler or register its span processor.
+* The plugin's customizer now runs after all other autoconfigure customizers, so it wraps the fully
+  configured sampler (the ADOT Java agent expects to see the AWS X-Ray remote sampler), and it no longer
+  wraps a sampler that already records every span (its own or the ADOT Java agent's).
+
 * Fix unbounded span metrics cardinality on SERVER spans: the legacy fallback for
   `server.address`/`server.port` now uses `net.host.name`/`net.host.port` on SERVER spans instead
   of `net.peer.name`/`net.peer.port`, which describe the client (including its ephemeral port).

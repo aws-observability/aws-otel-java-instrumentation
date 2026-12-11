@@ -48,6 +48,12 @@ dependencies {
   testImplementation("io.opentelemetry.instrumentation:opentelemetry-jmx-metrics")
   testImplementation(project(":instrumentation:jmx-metrics"))
 
+  // CloudWatch plugin for OpenTelemetry (span metrics), wired by CLOUDWATCH_APM_MODE=dual|v2. Comes
+  // from the included build (see settings.gradle.kts). compileOnly: the otelagent module bundles a
+  // copy without the plugin's own SPI registrations, so ADOT owns the wiring.
+  compileOnly("software.amazon.opentelemetry:cloudwatch-plugin-otel")
+  testImplementation("software.amazon.opentelemetry:cloudwatch-plugin-otel")
+
   // Trace ID Generation and Sampling Rules
   implementation("io.opentelemetry.contrib:opentelemetry-aws-xray")
   // AWS Resource Detectors

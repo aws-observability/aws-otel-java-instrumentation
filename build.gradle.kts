@@ -157,8 +157,14 @@ allprojects {
       }
 
       named<JavaCompile>("compileTestJava") {
-        sourceCompatibility = JavaVersion.VERSION_11.toString()
-        targetCompatibility = JavaVersion.VERSION_11.toString()
+        // Tests target Java 11, or the project's own Java version when that is newer (the Spring
+        // Boot 3 test images target 17). A lower target makes Gradle resolve the test classpath
+        // for a Java 11 runtime, which those dependencies reject. Gradle resolves it while
+        // planning the build because the root build includes another build (cloudwatch-plugin-otel).
+        val testJavaVersion =
+          maxOf(JavaVersion.VERSION_11, project.the<JavaPluginExtension>().targetCompatibility)
+        sourceCompatibility = testJavaVersion.toString()
+        targetCompatibility = testJavaVersion.toString()
       }
     }
   }

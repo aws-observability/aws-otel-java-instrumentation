@@ -16,6 +16,7 @@
 package software.amazon.opentelemetry.cloudwatch.spanmetrics;
 
 import io.opentelemetry.api.OpenTelemetry;
+import software.amazon.opentelemetry.cloudwatch.spanmetrics.internal.HostWiring;
 import software.amazon.opentelemetry.cloudwatch.spanmetrics.internal.OpenTelemetryHolder;
 
 /**
@@ -28,6 +29,18 @@ public final class SpanMetrics {
   /** Supplies the fully-built OpenTelemetry instance the span processor records into. */
   public static void bind(OpenTelemetry openTelemetry) {
     OpenTelemetryHolder.set(openTelemetry);
+  }
+
+  /**
+   * For distributions that bundle the plugin and register {@link SpanMetricsProcessor} and a
+   * record-forcing sampler themselves. Stops the plugin's autoconfigure customizer from wrapping
+   * the sampler or adding a span processor, so span metrics are produced once even when the plugin
+   * is also loaded as a javaagent extension. Call it before the SDK applies its sampler and tracer
+   * provider customizers (for example from a customizer that runs before the plugin's). The
+   * distribution is then also responsible for {@link #bind(OpenTelemetry)}.
+   */
+  public static void disableAutoConfiguration() {
+    HostWiring.markHostManaged();
   }
 
   private SpanMetrics() {}
