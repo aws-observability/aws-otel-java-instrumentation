@@ -16,10 +16,10 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
 - feat: bundle the CloudWatch plugin for OpenTelemetry and add `CLOUDWATCH_APM_MODE` (`v1` default, `dual`,
   `v2`) to choose between Application Signals metrics, OpenTelemetry span metrics (`traces.span.metrics.*`
   through the OTLP metrics exporter), or both, with one setting
-  ([docs](docs/application-signals-span-metrics.md), PR_LINK)
+  ([docs](docs/application-signals-span-metrics.md), [#1511](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1511))
 
 - fix: do not send empty requests to the Application Signals endpoint when a standard metrics exporter is
-  configured and the runtime metrics have no data (PR_LINK)
+  configured and the runtime metrics have no data ([#1511](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1511))
 
 - Nightly dependency update: OpenTelemetry 2.34.0/1.63.0
   ([#1499](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1499))
