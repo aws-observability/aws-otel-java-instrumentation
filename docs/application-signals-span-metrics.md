@@ -21,7 +21,7 @@ Set `CLOUDWATCH_APM_MODE` (or the system property `-Dcloudwatch.apm.mode`) next 
 | --- | --- | --- | --- | --- |
 | `v1` (default) | yes | no | `http://localhost:4316/v1/traces` | the existing Application Signals defaults, unchanged |
 | `dual` | yes | yes | `http://localhost:4316/v1/traces` | `v1` defaults, plus `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://localhost:4318/v1/metrics` |
-| `v2` | no | yes | `http://localhost:4318/v1/traces` | `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://localhost:4318/v1/metrics`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces`, and the `v1` sampler defaults |
+| `v2` | no | yes | `http://localhost:4318/v1/traces` | `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://localhost:4318/v1/metrics`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces`, and the `v1` sampler defaults. See [CloudWatch agent requirements](#cloudwatch-agent-requirements-for-dual-and-v2) (`v2` traces on `:4318`) |
 
 ```shell
 OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true
@@ -44,6 +44,33 @@ OTEL_TRACES_SAMPLER_ARG=endpoint=http://cloudwatch-agent.amazon-cloudwatch:2000
 
 For `v2`, use `:4318/v1/traces` for `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`; the Application Signals
 metrics endpoint is not used.
+
+### CloudWatch agent requirements for `dual` and `v2`
+
+- **OTLP receiver on `:4318`.** The CloudWatch agent only listens on `:4318` when OTLP collection is
+  configured: `opentelemetry.collect.otlp` in the agent configuration (agent 1.300070.0 or later) or
+  the `-c default:otel` preset (1.300071.0 or later). It binds `127.0.0.1` by default, so
+  applications on other hosts or pods need it bound to a reachable address. The Amazon CloudWatch
+  Observability EKS add-on v8.0.1 and later enables it and exposes `:4318` on the
+  `cloudwatch-agent` service.
+- **Span metrics generated twice in `v2` (known issue).** The agent's `default:otel` preset, and the
+  EKS add-on's `otlp.spanMetrics.enabled: true`, run the upstream `spanmetrics` connector on traces
+  received on `:4317`/`:4318`. It does not honor the `aws.otel.span.metrics.schema` marker (only the
+  CloudWatch/X-Ray backend does). In `v2` the agent sends traces to `:4318`, so the agent generates a
+  second `traces.span.metrics.calls`/`duration` series set (scope `spanmetricsconnector`) from the
+  *sampled* spans, alongside the plugin's 100%-of-spans series (scope
+  `cloudwatch.plugin.otel.span_metrics`). Until the connector skips marked spans, disable the
+  agent's span metrics connector, or query with
+  `"@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics"`. `dual` sends traces to `:4316`
+  and is not affected. An agent-side fix is outside this change.
+- **Traces on `:4318` need Transaction Search.** The agent forwards OTLP traces to the X-Ray OTLP
+  endpoint, which only accepts them when the account's trace segment destination is CloudWatch Logs
+  (Transaction Search, `aws xray update-trace-segment-destination --destination CloudWatchLogs`).
+  Otherwise the agent drops them (`HTTP 400 ... OTLP API is supported with CloudWatch Logs as a
+  Trace Segment Destination`). Without Transaction Search, keep the `v2` traces on the Application
+  Signals port:
+  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://<cloudwatch-agent-host>:4316/v1/traces`. That also avoids
+  the duplicate span metrics above.
 
 Rules:
 
