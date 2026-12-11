@@ -212,6 +212,15 @@ public class ScopeBasedPeriodicMetricReader implements MetricReader {
                 exportingMetrics.add(metricDatum);
               }
             }
+            // With a standard metrics exporter configured (for example CLOUDWATCH_APM_MODE=dual),
+            // other scopes have data while the registered ones may not; skip sending an empty
+            // request to the Application Signals endpoint.
+            if (exportingMetrics.isEmpty()) {
+              logger.log(Level.FINE, "No metric data in the registered scopes - skipping export.");
+              flushResult.succeed();
+              exportAvailable.set(true);
+              return flushResult;
+            }
             CompletableResultCode result = exporter.export(exportingMetrics);
             result.whenComplete(
                 () -> {
