@@ -4,7 +4,12 @@ locals {
 }
 
 # The role, policy and attachments below are only created when no pre-provisioned
-# execution role is passed in via lambda_role_arn.
+# execution role is passed in via lambda_role_arn. A pre-provisioned role is used
+# as-is and must already provide:
+#   - trust policy: sts:AssumeRole for principal lambda.amazonaws.com
+#   - AWSLambdaBasicExecutionRole (arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole)
+#   - AWSXRayDaemonWriteAccess (arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess)
+#   - S3ListBucketsPolicy equivalent: s3:ListAllMyBuckets on "*"
 resource "aws_iam_role" "lambda_role" {
   count              = var.lambda_role_arn == "" ? 1 : 0
   name               = "lambda_execution_role"
