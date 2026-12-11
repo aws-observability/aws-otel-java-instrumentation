@@ -74,7 +74,7 @@ class AwsApplicationSignalsDualEmitTest {
   @Test
   void doesNotRewrapTheCloudWatchPluginSampler() {
     Sampler plugin =
-        new software.amazon.opentelemetry.cloudwatch.spanmetrics.AlwaysRecordSampler(
+        software.amazon.opentelemetry.cloudwatch.spanmetrics.AlwaysRecordSampler.create(
             Sampler.alwaysOff());
 
     assertThat(provider.customizeSampler(plugin, appSignalsConfig(Collections.emptyMap())))
