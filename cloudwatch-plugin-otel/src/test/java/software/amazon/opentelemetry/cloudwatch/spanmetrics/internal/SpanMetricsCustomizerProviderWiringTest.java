@@ -28,10 +28,12 @@ import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 import java.util.Collections;
 import java.util.function.BiFunction;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.opentelemetry.cloudwatch.spanmetrics.AlwaysRecordSampler;
+import software.amazon.opentelemetry.cloudwatch.spanmetrics.SpanMetrics;
 import software.amazon.opentelemetry.cloudwatch.spanmetrics.SpanMetricsProcessor;
 
 class SpanMetricsCustomizerProviderWiringTest {
@@ -53,6 +55,27 @@ class SpanMetricsCustomizerProviderWiringTest {
     verify(customizer).addTracerProviderCustomizer(tracerProvider.capture());
     samplerCustomizer = sampler.getValue();
     tracerProviderCustomizer = tracerProvider.getValue();
+  }
+
+  @AfterEach
+  void resetHostWiring() {
+    HostWiring.reset();
+  }
+
+  @Test
+  void hostManagedWiresNothing() {
+    // A distribution that bundles the plugin (the ADOT Java agent with CLOUDWATCH_APM_MODE=dual or
+    // v2) registers the processor itself. Loading the plugin again as an extension must then not
+    // add a second processor or wrap the sampler.
+    SpanMetrics.disableAutoConfiguration();
+    ConfigProperties config = config("otlp");
+    Sampler sampler = Sampler.alwaysOn();
+
+    assertThat(samplerCustomizer.apply(sampler, config)).isSameAs(sampler);
+
+    SdkTracerProviderBuilder builder = mock(SdkTracerProviderBuilder.class);
+    assertThat(tracerProviderCustomizer.apply(builder, config)).isSameAs(builder);
+    verify(builder, never()).addSpanProcessor(any());
   }
 
   @Test

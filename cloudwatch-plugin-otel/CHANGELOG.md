@@ -2,6 +2,10 @@
 
 ### Unreleased
 
+* Add `SpanMetrics.disableAutoConfiguration()` for distributions that bundle the plugin and wire
+  `SpanMetricsProcessor` themselves (the ADOT Java agent with `CLOUDWATCH_APM_MODE=dual` or `v2`).
+  The plugin's autoconfigure customizer then neither wraps the sampler nor adds a span processor, so
+  loading the plugin again as a javaagent extension does not double the span metrics.
 * Fix span metrics silently lost when `otel.metrics.exporter=none` while the host still has a metrics
   reader of its own (for example the ADOT Java agent with Application Signals, which keeps a reader for
   its runtime metrics and drops all other instruments). The plugin marked spans with
