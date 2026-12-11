@@ -309,6 +309,16 @@ class AwsApplicationSignalsApmModeTest {
   }
 
   @Test
+  void emptyGenericOtlpEndpointIsTreatedAsUnset() {
+    Map<String, String> props = appSignals(mode("v2"));
+    props.put("otel.exporter.otlp.endpoint", "");
+
+    assertThat(customize(props))
+        .containsEntry(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, "http://localhost:4318/v1/metrics")
+        .containsEntry(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, "http://localhost:4318/v1/traces");
+  }
+
+  @Test
   void grpcMetricsProtocolGetsNoHttpEndpointDefault() {
     Map<String, String> props = appSignals(mode("dual"));
     props.put(OTEL_EXPORTER_OTLP_METRICS_PROTOCOL, "grpc");

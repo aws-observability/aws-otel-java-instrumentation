@@ -311,7 +311,7 @@ public final class AwsApplicationSignalsCustomizerProvider
           // V2 sends traces to the OTLP endpoint (:4318) instead of the Application Signals one.
           // A customer-set generic OTLP endpoint counts as explicit too.
           if (configProps.getString(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) == null
-              && configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT_PROPERTY) == null) {
+              && !isNonEmpty(configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT_PROPERTY))) {
             propsOverride.put(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, DEFAULT_V2_TRACES_ENDPOINT);
           }
         } else if (configProps.getString(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) == null) {
@@ -392,7 +392,7 @@ public final class AwsApplicationSignalsCustomizerProvider
     // exporter's own default endpoint applies instead.
     if (OTEL_EXPORTER_HTTP_PROTOBUF_PROTOCOL.equals(metricsProtocol)
         && configProps.getString(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) == null
-        && configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT_PROPERTY) == null) {
+        && !isNonEmpty(configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT_PROPERTY))) {
       propsOverride.put(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, DEFAULT_SPAN_METRICS_ENDPOINT);
     }
   }
