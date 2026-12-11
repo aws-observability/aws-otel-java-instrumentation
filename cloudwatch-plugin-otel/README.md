@@ -82,8 +82,11 @@ OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
 
 #### With the ADOT Java agent and Application Signals
 
-Application Signals sets `OTEL_METRICS_EXPORTER=none` by default, which keeps the plugin inert. To
-emit span metrics next to the Application Signals metrics, enable an OTLP metrics exporter:
+The ADOT Java agent bundles this plugin: set `CLOUDWATCH_APM_MODE=dual` (Application Signals metrics
+and span metrics) or `CLOUDWATCH_APM_MODE=v2` (span metrics only) and no extension is needed. To load
+this jar as an extension next to the default Application Signals mode (`v1`) instead, enable an OTLP
+metrics exporter (Application Signals sets `OTEL_METRICS_EXPORTER=none` by default, which keeps the
+plugin inert):
 
 ```
 OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true
