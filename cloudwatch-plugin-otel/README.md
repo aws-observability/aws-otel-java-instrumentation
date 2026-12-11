@@ -38,8 +38,10 @@ The metrics are emitted under the instrumentation scope `cloudwatch.plugin.otel.
 application's existing `MeterProvider` — they flow wherever your other metrics already go.
 
 The plugin also **writes these two attributes onto every recorded span** (not just the metrics). The
-`aws.otel.span.metrics.schema` attribute marks the span so downstream span-metric generation can tell
-the metric was already produced in-process and skip regenerating it. This is a visible modification to
+`aws.otel.span.metrics.schema` attribute marks the span so the CloudWatch backend's span-metric
+generation can tell the metric was already produced in-process and skip regenerating it. Other
+span-metric generators, such as the OpenTelemetry Collector `spanmetrics` connector, do not read the
+marker. This is a visible modification to
 your spans.
 
 ## Requirements & compatibility

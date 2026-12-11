@@ -34,12 +34,16 @@ their defaults.
 - **`OTEL_METRICS_EXPORTER` must be set.** With Application Signals enabled the agent defaults it
   to `none`. Under `none` the plugin does not wire itself in: it does not wrap the sampler, does not
   record span metrics, and does not mark spans with `aws.otel.span.metrics.schema`. Spans without
-  that marker are still eligible for span metrics generated downstream, so every span is metered
-  exactly once.
+  that marker are still eligible for span metrics generated downstream. Only the CloudWatch (X-Ray)
+  backend reads the marker. Other span-metric generators, such as the OpenTelemetry Collector
+  `spanmetrics` connector (also enabled by the CloudWatch agent `default:otel` preset), ignore it
+  and still produce span metrics from the exported spans, which would duplicate the plugin's
+  `traces.span.metrics.*`. Do not run both on the same spans.
 - **Sampling.** Application Signals and the plugin both need every span recorded. The agent wraps
-  the AWS X-Ray remote sampler first (so X-Ray adaptive sampling keeps working), and the plugin runs
-  after it and does not wrap the sampler again. Trace export still honors the configured sampling
-  rate.
+  the configured sampler (by default the AWS X-Ray remote sampler, or any sampler you set with
+  `OTEL_TRACES_SAMPLER`) first, so X-Ray adaptive sampling keeps working when X-Ray is used. The
+  plugin runs after it and does not wrap the sampler again. Trace export still honors the configured
+  sampling rate.
 - **Other metrics on the OTLP exporter.** With `OTEL_METRICS_EXPORTER=otlp` the standard metrics
   pipeline exports every metric the agent produces, not only span metrics, as it does for any
   OpenTelemetry Java agent with that setting. This includes:
