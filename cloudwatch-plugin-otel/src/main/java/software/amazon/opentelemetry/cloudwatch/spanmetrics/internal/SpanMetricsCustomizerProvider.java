@@ -41,6 +41,11 @@ import software.amazon.opentelemetry.cloudwatch.spanmetrics.SpanMetricsProcessor
  * stamping the dedup marker would leave no producer for the metric. The configured exporter is the
  * reliable signal.
  *
+ * <p>A distribution that bundles the plugin and wires it itself calls {@link
+ * software.amazon.opentelemetry.cloudwatch.spanmetrics.SpanMetrics#disableAutoConfiguration()}; the
+ * provider then does nothing, so loading the plugin again as an extension cannot double the span
+ * metrics or the sampler wrapping.
+ *
  * <p>The provider runs last ({@link #order()}) so it wraps the fully resolved sampler produced by
  * the host and any distro customizers, instead of handing them a wrapper they do not recognize.
  *
@@ -68,13 +73,21 @@ public final class SpanMetricsCustomizerProvider
           "software.amazon.opentelemetry.javaagent.providers.AlwaysRecordSampler");
 
   private final AtomicBoolean disabledLogged = new AtomicBoolean();
+  private final AtomicBoolean hostManagedLogged = new AtomicBoolean();
 
   @Override
   public void customize(AutoConfigurationCustomizer autoConfiguration) {
     autoConfiguration.addSamplerCustomizer(
-        (sampler, config) -> isMetricsExportDisabled(config) ? sampler : wrapSampler(sampler));
+        (sampler, config) ->
+            HostWiring.isHostManaged() || isMetricsExportDisabled(config)
+                ? sampler
+                : wrapSampler(sampler));
     autoConfiguration.addTracerProviderCustomizer(
         (tracerProvider, config) -> {
+          if (HostWiring.isHostManaged()) {
+            logHostManagedOnce();
+            return tracerProvider;
+          }
           if (isMetricsExportDisabled(config)) {
             logDisabledOnce();
             return tracerProvider;
@@ -107,6 +120,14 @@ public final class SpanMetricsCustomizerProvider
       return sampler;
     }
     return AlwaysRecordSampler.create(sampler);
+  }
+
+  private void logHostManagedOnce() {
+    if (hostManagedLogged.compareAndSet(false, true)) {
+      logger.info(
+          "Span metrics: wired by the host distribution, which bundles this plugin; the plugin's"
+              + " own autoconfiguration is skipped so span metrics are produced once.");
+    }
   }
 
   private void logDisabledOnce() {
