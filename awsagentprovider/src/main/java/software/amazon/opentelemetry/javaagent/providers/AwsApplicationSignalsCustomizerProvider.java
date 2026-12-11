@@ -86,6 +86,13 @@ import software.amazon.opentelemetry.javaagent.providers.exporter.otlp.aws.trace
  * <p>You can control when these customizations are applied using the property
  * otel.aws.application.signals.enabled or the environment variable
  * OTEL_AWS_APPLICATION_SIGNALS_ENABLED. This flag is disabled by default.
+ *
+ * <p>With Application Signals enabled (outside Lambda), {@code CLOUDWATCH_APM_MODE} ({@code
+ * cloudwatch.apm.mode}) selects which metrics are emitted, see {@link CloudWatchApmMode}: {@code
+ * v1} (default) is the behavior above; {@code dual} adds the bundled CloudWatch plugin span metrics
+ * through the OTLP metrics exporter; {@code v2} emits only those span metrics and drops
+ * AwsSpanMetricsProcessor and the Application Signals metrics exporter. All modes keep the
+ * record-forcing sampler and AwsMetricAttributesSpanExporter.
  */
 @Immutable
 public final class AwsApplicationSignalsCustomizerProvider
@@ -167,6 +174,9 @@ public final class AwsApplicationSignalsCustomizerProvider
       "otel.aws.application.signals.exporter.endpoint";
   private static final String OTEL_EXPORTER_OTLP_PROTOCOL = "otel.exporter.otlp.protocol";
   static final String OTEL_EXPORTER_OTLP_ENDPOINT = "otel.exporter.otlp.endpoint";
+  // CLOUDWATCH_APM_MODE=dual|v2 defaults: the CloudWatch agent's OTLP/HTTP receiver.
+  static final String DEFAULT_SPAN_METRICS_ENDPOINT = "http://localhost:4318/v1/metrics";
+  static final String DEFAULT_V2_TRACES_ENDPOINT = "http://localhost:4318/v1/traces";
   static final String OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = "otel.exporter.otlp.traces.endpoint";
   static final String OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = "otel.exporter.otlp.logs.endpoint";
   static final String OTEL_EXPORTER_OTLP_METRICS_ENDPOINT = "otel.exporter.otlp.metrics.endpoint";
@@ -274,9 +284,12 @@ public final class AwsApplicationSignalsCustomizerProvider
     }
 
     if (isApplicationSignalsEnabled(configProps)) {
+      CloudWatchApmMode apmMode = resolveAndLogApmMode(configProps, isLambdaEnvironment);
       if (!isLambdaEnvironment) {
         // Check if properties exist in `configProps`, and only set if missing
-        if (configProps.getString(OTEL_METRICS_EXPORTER) == null) {
+        if (apmMode.emitsSpanMetrics()) {
+          putSpanMetricsExportDefaults(configProps, propsOverride);
+        } else if (configProps.getString(OTEL_METRICS_EXPORTER) == null) {
           if (AwsApplicationSignalsConfigUtils.isAwsOtlpMetricsEndpoint(configProps)) {
             logger.warning(
                 "CloudWatch OTLP metrics endpoint is configured, but the standard metrics exporter is disabled by the Application Signals default. Set OTEL_METRICS_EXPORTER=otlp to enable collector-less OTLP metrics export.");
@@ -286,7 +299,8 @@ public final class AwsApplicationSignalsCustomizerProvider
         if (configProps.getString(OTEL_LOGS_EXPORTER) == null) {
           propsOverride.put(OTEL_LOGS_EXPORTER, "none");
         }
-        if (configProps.getString(OTEL_AWS_APPLICATION_SIGNALS_EXPORTER_ENDPOINT) == null) {
+        if (apmMode.emitsApplicationSignalsMetrics()
+            && configProps.getString(OTEL_AWS_APPLICATION_SIGNALS_EXPORTER_ENDPOINT) == null) {
           propsOverride.put(
               OTEL_AWS_APPLICATION_SIGNALS_EXPORTER_ENDPOINT, "http://localhost:4316/v1/metrics");
         }
@@ -295,10 +309,15 @@ public final class AwsApplicationSignalsCustomizerProvider
         }
         // Per the OTLP exporter spec, OTEL_EXPORTER_OTLP_ENDPOINT is the fallback when the
         // signal-specific traces endpoint is not set, so only default to the local agent when
-        // neither is set. An empty generic endpoint is treated as unset.
+        // neither is set. An empty generic endpoint is treated as unset. V2 sends traces to the
+        // OTLP endpoint (:4318) instead of the Application Signals one.
         if (configProps.getString(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) == null
             && !isNonEmpty(configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT))) {
-          propsOverride.put(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, "http://localhost:4316/v1/traces");
+          propsOverride.put(
+              OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
+              apmMode == CloudWatchApmMode.V2
+                  ? DEFAULT_V2_TRACES_ENDPOINT
+                  : "http://localhost:4316/v1/traces");
         }
         if (configProps.getString(OTEL_TRACES_SAMPLER) == null) {
           propsOverride.put(OTEL_TRACES_SAMPLER, "xray");
@@ -331,6 +350,75 @@ public final class AwsApplicationSignalsCustomizerProvider
     propsOverride.putAll(AwsJmxRulesInstaller.splitTargetSystems(jmxTargets));
 
     return propsOverride;
+  }
+
+  /**
+   * Resolves {@code CLOUDWATCH_APM_MODE} with Application Signals enabled and logs the result once
+   * per SDK build. On Lambda the mode is ignored (Lambda never emits Application Signals metrics
+   * from the function) and {@link CloudWatchApmMode#V1} is returned.
+   */
+  private static CloudWatchApmMode resolveAndLogApmMode(
+      ConfigProperties configProps, boolean isLambdaEnvironment) {
+    if (isLambdaEnvironment) {
+      if (CloudWatchApmMode.isSet(configProps)) {
+        logger.log(
+            Level.INFO,
+            "CLOUDWATCH_APM_MODE is ignored on AWS Lambda; Lambda behavior is unchanged.");
+      }
+      return CloudWatchApmMode.V1;
+    }
+    CloudWatchApmMode mode = CloudWatchApmMode.resolveAndWarn(configProps);
+    logger.log(Level.INFO, "CloudWatch APM mode: {0}", mode.configValue());
+    return mode;
+  }
+
+  /**
+   * Defaults for exporting the CloudWatch plugin span metrics through the OTLP metrics exporter
+   * (dual and v2). Each one is only set when the customer left it, and its generic {@code
+   * otel.exporter.otlp.*} fallback, unset.
+   */
+  private static void putSpanMetricsExportDefaults(
+      ConfigProperties configProps, Map<String, String> propsOverride) {
+    if (configProps.getString(OTEL_METRICS_EXPORTER) == null) {
+      propsOverride.put(OTEL_METRICS_EXPORTER, "otlp");
+    }
+    String metricsProtocol =
+        configProps.getString(
+            OTEL_EXPORTER_OTLP_METRICS_PROTOCOL,
+            configProps.getString(OTEL_EXPORTER_OTLP_PROTOCOL));
+    if (metricsProtocol == null) {
+      metricsProtocol = OTEL_EXPORTER_HTTP_PROTOBUF_PROTOCOL;
+      propsOverride.put(OTEL_EXPORTER_OTLP_METRICS_PROTOCOL, metricsProtocol);
+    }
+    // The :4318 default is an OTLP/HTTP endpoint; with a customer-chosen gRPC protocol the
+    // exporter's own default endpoint applies instead.
+    if (OTEL_EXPORTER_HTTP_PROTOBUF_PROTOCOL.equals(metricsProtocol)
+        && configProps.getString(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) == null
+        && configProps.getString(OTEL_EXPORTER_OTLP_ENDPOINT) == null) {
+      propsOverride.put(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, DEFAULT_SPAN_METRICS_ENDPOINT);
+    }
+  }
+
+  /**
+   * The CLOUDWATCH_APM_MODE in effect: {@link CloudWatchApmMode#V1} unless Application Signals is
+   * enabled outside Lambda.
+   */
+  private CloudWatchApmMode apmMode(ConfigProperties configProps) {
+    if (!isApplicationSignalsEnabled(configProps) || isLambdaEnvironment()) {
+      return CloudWatchApmMode.V1;
+    }
+    return CloudWatchApmMode.resolve(configProps);
+  }
+
+  /**
+   * Whether ADOT registers the bundled CloudWatch plugin span metrics. Not under {@code
+   * otel.metrics.exporter=none}: nothing would export them (Application Signals then drops every
+   * instrument but its runtime metrics), and the processor's span marker would make downstream
+   * span-metric generation skip those spans.
+   */
+  private boolean registersSpanMetrics(ConfigProperties configProps) {
+    return apmMode(configProps).emitsSpanMetrics()
+        && !configProps.getList(OTEL_METRICS_EXPORTER).contains("none");
   }
 
   private Map<String, String> customizeLambdaEnvProperties(ConfigProperties configProperties) {
@@ -409,6 +497,11 @@ public final class AwsApplicationSignalsCustomizerProvider
               + " A customizer provider that wraps the sampler must run after the ADOT customizers.",
           sampler.getDescription());
     }
+    if (registersSpanMetrics(configProps)) {
+      // Before the plugin's own customizer runs (it is ordered last), so a plugin jar also loaded
+      // as an extension neither wraps the sampler nor adds a second span processor.
+      CloudWatchSpanMetricsWiring.claim();
+    }
     if (isApplicationSignalsEnabled(configProps) && !isRecordForcingSampler(sampler)) {
       return AlwaysRecordSampler.create(sampler);
     }
@@ -423,7 +516,7 @@ public final class AwsApplicationSignalsCustomizerProvider
         || CLOUDWATCH_PLUGIN_ALWAYS_RECORD_SAMPLER.equals(sampler.getClass().getName());
   }
 
-  private SdkTracerProviderBuilder customizeTracerProviderBuilder(
+  SdkTracerProviderBuilder customizeTracerProviderBuilder(
       SdkTracerProviderBuilder tracerProviderBuilder, ConfigProperties configProps) {
     if (isLambdaEnvironment()) {
       tracerProviderBuilder.addSpanProcessor(new AwsLambdaSpanProcessor());
@@ -466,6 +559,23 @@ public final class AwsApplicationSignalsCustomizerProvider
         return tracerProviderBuilder;
       }
 
+      CloudWatchApmMode apmMode = apmMode(configProps);
+      if (registersSpanMetrics(configProps)) {
+        CloudWatchSpanMetricsWiring.addSpanMetricsProcessor(tracerProviderBuilder);
+        logger.info(
+            "CloudWatch plugin span metrics enabled (traces.span.metrics.*), exported by the OTLP"
+                + " metrics exporter");
+      } else if (apmMode.emitsSpanMetrics()) {
+        logger.warning(
+            "CLOUDWATCH_APM_MODE="
+                + apmMode.configValue()
+                + " but OTEL_METRICS_EXPORTER=none: span metrics are disabled. Unset"
+                + " OTEL_METRICS_EXPORTER or set it to otlp.");
+      }
+      if (!apmMode.emitsApplicationSignalsMetrics()) {
+        return tracerProviderBuilder;
+      }
+
       // Construct meterProvider
       MetricExporter metricsExporter =
           ApplicationSignalsExporterProvider.INSTANCE.createExporter(configProps);
@@ -499,9 +609,12 @@ public final class AwsApplicationSignalsCustomizerProvider
     return tracerProviderBuilder;
   }
 
-  private SdkMeterProviderBuilder customizeMeterProvider(
+  SdkMeterProviderBuilder customizeMeterProvider(
       SdkMeterProviderBuilder sdkMeterProviderBuilder, ConfigProperties configProps) {
-    if (isApplicationSignalsRuntimeEnabled(configProps)) {
+    // V2 has no Application Signals metrics exporter: runtime metrics, when enabled, go through the
+    // standard (OTLP) metrics exporter with everything else.
+    if (isApplicationSignalsRuntimeEnabled(configProps)
+        && apmMode(configProps).emitsApplicationSignalsMetrics()) {
       Set<String> registeredScopeNames = new HashSet<>(1);
       String jmxRuntimeScopeName = "io.opentelemetry.jmx";
       registeredScopeNames.add(jmxRuntimeScopeName);
