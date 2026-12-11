@@ -27,6 +27,12 @@ The agent can capture additional runtime telemetry from a running application wi
 redeploy. This feature is opt-in and disabled by default. See the
 [Dynamic Instrumentation documentation](docs/dynamic-instrumentation.md) for details.
 
+## Application Signals with OpenTelemetry span metrics
+
+With Application Signals enabled, the agent can also emit OpenTelemetry span metrics by loading the
+[CloudWatch plugin for OpenTelemetry](cloudwatch-plugin-otel/README.md) as an extension. See
+[Application Signals with OpenTelemetry span metrics](docs/application-signals-span-metrics.md).
+
 ## Supported Java libraries and frameworks
 
 For the complete list of supported frameworks, please refer to the [OpenTelemetry for Java documentation](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/master/README.md#supported-java-libraries-and-frameworks).

@@ -187,6 +187,9 @@ public final class AwsApplicationSignalsCustomizerProvider
   private static final String AWS_XRAY_ADAPTIVE_SAMPLING_CONFIG =
       "aws.xray.adaptive.sampling.config";
 
+  static final String CLOUDWATCH_PLUGIN_ALWAYS_RECORD_SAMPLER =
+      "software.amazon.opentelemetry.cloudwatch.spanmetrics.AlwaysRecordSampler";
+
   // UDP packet can be upto 64KB. To limit the packet size, we limit the exported batch size.
   // This is a bit of a magic number, as there is no simple way to tell how many spans can make a
   // 64KB batch since spans can vary in size.
@@ -371,7 +374,7 @@ public final class AwsApplicationSignalsCustomizerProvider
     return resource;
   }
 
-  private Sampler customizeSampler(Sampler sampler, ConfigProperties configProps) {
+  Sampler customizeSampler(Sampler sampler, ConfigProperties configProps) {
     if (sampler instanceof AwsXrayRemoteSampler) {
       String config = configProps.getString(AWS_XRAY_ADAPTIVE_SAMPLING_CONFIG);
       AwsXrayAdaptiveSamplingConfig parsedConfig = null;
@@ -392,11 +395,27 @@ public final class AwsApplicationSignalsCustomizerProvider
         }
       }
       this.sampler = sampler;
+    } else if ("xray".equals(configProps.getString(OTEL_TRACES_SAMPLER))) {
+      // Another customizer provider wrapped the X-Ray sampler before this one ran, so adaptive
+      // sampling and the X-Ray sampler's span-metrics hooks cannot be wired up.
+      logger.log(
+          Level.WARNING,
+          "Expected the AWS X-Ray remote sampler but got {0}; X-Ray adaptive sampling is disabled."
+              + " A customizer provider that wraps the sampler must run after the ADOT customizers.",
+          sampler.getDescription());
     }
-    if (isApplicationSignalsEnabled(configProps)) {
+    if (isApplicationSignalsEnabled(configProps) && !isRecordForcingSampler(sampler)) {
       return AlwaysRecordSampler.create(sampler);
     }
     return sampler;
+  }
+
+  // Samplers that already turn DROP into RECORD_ONLY. Wrapping them again only adds a call per
+  // span.
+  // The CloudWatch plugin's sampler is matched by name: ADOT does not depend on the plugin.
+  static boolean isRecordForcingSampler(Sampler sampler) {
+    return sampler instanceof AlwaysRecordSampler
+        || CLOUDWATCH_PLUGIN_ALWAYS_RECORD_SAMPLER.equals(sampler.getClass().getName());
   }
 
   private SdkTracerProviderBuilder customizeTracerProviderBuilder(
