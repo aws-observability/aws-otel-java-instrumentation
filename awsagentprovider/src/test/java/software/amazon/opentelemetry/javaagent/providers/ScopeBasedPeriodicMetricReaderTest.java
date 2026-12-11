@@ -86,6 +86,18 @@ class ScopeBasedPeriodicMetricReaderTest {
   }
 
   @Test
+  public void testOnlyUnregisteredScopesSkipsExport() {
+    List<MetricData> metricDataList = new ArrayList<>();
+    metricDataList.add(getMetricData("io.test.dropped"));
+    Mockito.when(collectionRegistration.collectAllMetrics()).thenReturn(metricDataList);
+
+    CompletableResultCode result = reader.forceFlush();
+
+    Mockito.verify(metricExporter, Mockito.never()).export(Mockito.anyList());
+    assertTrue(result.isSuccess());
+  }
+
+  @Test
   public void testShutdown() {
     List<MetricData> metricDataList = new ArrayList<>();
     for (int i = 0; i < 1; i++) {
