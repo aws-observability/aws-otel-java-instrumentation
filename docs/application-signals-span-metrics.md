@@ -29,6 +29,14 @@ java -javaagent:/path/to/aws-opentelemetry-agent.jar -jar app.jar
 Application Signals settings (traces endpoint, sampler, Application Signals metrics endpoint) keep
 their defaults.
 
+The CloudWatch agent does not accept OTLP metrics on `:4318` by default; the Application Signals
+configuration only opens `:4315`/`:4316`. Enable the OTLP pipeline with the `opentelemetry.collect.otlp`
+section of the agent configuration (CloudWatch agent 1.300070.0+), or start the agent with the
+`-c default:otel` preset (1.300071.0+). The agent binds `127.0.0.1:4318` by default; set
+`http_endpoint` (for example `0.0.0.0:4318`) when the application runs on another host or container.
+The Amazon CloudWatch Observability EKS add-on enables this pipeline by default from chart version
+8.0.1.
+
 ## How the two pieces interact
 
 - **`OTEL_METRICS_EXPORTER` must be set.** With Application Signals enabled the agent defaults it

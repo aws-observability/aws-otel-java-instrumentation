@@ -94,6 +94,14 @@ OTEL_METRICS_EXPORTER=otlp
 OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://<cloudwatch-agent-host>:4318/v1/metrics
 ```
 
+The CloudWatch agent does not accept OTLP metrics on `:4318` by default; the Application Signals
+configuration only opens `:4315`/`:4316`. Enable the OTLP pipeline with the `opentelemetry.collect.otlp`
+section of the agent configuration (CloudWatch agent 1.300070.0+), or start the agent with the
+`-c default:otel` preset (1.300071.0+). The agent binds `127.0.0.1:4318` by default; set
+`http_endpoint` (for example `0.0.0.0:4318`) when the application runs on another host or container.
+The Amazon CloudWatch Observability EKS add-on enables this pipeline by default from chart version
+8.0.1.
+
 See [Application Signals with OpenTelemetry span metrics](../docs/application-signals-span-metrics.md).
 
 ### 2. Spring Boot starter
