@@ -710,11 +710,11 @@ index b70575c7..ffe4c649 100644
 --- a/version.gradle.kts
 +++ b/version.gradle.kts
 @@ -1,5 +1,5 @@
--val stableVersion = "1.62.1"
--val alphaVersion = "1.62.1-alpha"
-+val stableVersion = "1.62.1-adot1"
-+val alphaVersion = "1.62.1-alpha-adot1"
- val apidiffBaselineVersion = "1.61.0"
+-val stableVersion = "1.63.0"
+-val alphaVersion = "1.63.0-alpha"
++val stableVersion = "1.63.0-adot1"
++val alphaVersion = "1.63.0-alpha-adot1"
+ val apidiffBaselineVersion = "1.62.1"
  extra["tagVersion"] = "v$stableVersion"
  
 -- 

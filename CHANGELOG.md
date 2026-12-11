@@ -13,6 +13,13 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
 
 ## Unreleased
 
+- Nightly dependency update: OpenTelemetry 2.34.0/1.63.0
+  ([#1499](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1499))
+- `aws-opentelemetry-propagator` now gets `AwsXrayPropagator` from
+  `io.opentelemetry.contrib:opentelemetry-aws-xray-propagator` instead of the no-longer-released
+  `io.opentelemetry:opentelemetry-extension-aws`, which broke at runtime against OpenTelemetry API
+  1.68.0 with `NoSuchMethodError: StringUtils.padLeft`
+  ([#1499](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1499))
 - fix: in Lambda, generate trace and span IDs from a CSPRNG (`java.security.SecureRandom`) instead of
   `ThreadLocalRandom`, so IDs stay unique across SnapStart restores. `ThreadLocalRandom` seed state is
   captured in the snapshot, so every execution environment restored from it replayed the same ID
