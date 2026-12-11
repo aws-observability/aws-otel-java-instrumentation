@@ -24,6 +24,6 @@ base {
 
 dependencies {
   api("io.opentelemetry:opentelemetry-context")
-  implementation("io.opentelemetry:opentelemetry-extension-aws")
+  implementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
   implementation("io.opentelemetry:opentelemetry-extension-trace-propagators")
 }
