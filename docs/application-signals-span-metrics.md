@@ -63,14 +63,14 @@ metrics endpoint is not used.
   agent's span metrics connector, or query with
   `"@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics"`. `dual` sends traces to `:4316`
   and is not affected. An agent-side fix is outside this change.
-- **Traces on `:4318` need Transaction Search.** The agent forwards OTLP traces to the X-Ray OTLP
-  endpoint, which only accepts them when the account's trace segment destination is CloudWatch Logs
-  (Transaction Search, `aws xray update-trace-segment-destination --destination CloudWatchLogs`).
-  Otherwise the agent drops them (`HTTP 400 ... OTLP API is supported with CloudWatch Logs as a
-  Trace Segment Destination`). Without Transaction Search, keep the `v2` traces on the Application
-  Signals port:
-  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://<cloudwatch-agent-host>:4316/v1/traces`. That also avoids
-  the duplicate span metrics above.
+- **Traces on `:4318` need Transaction Search.** `v2` sends traces as OTLP to `:4318`. The agent
+  forwards OTLP traces to the X-Ray OTLP endpoint, which only accepts them when the account's trace
+  segment destination is CloudWatch Logs (Transaction Search,
+  `aws xray update-trace-segment-destination --destination CloudWatchLogs`). Otherwise the agent
+  drops them (`HTTP 400 ... OTLP API is supported with CloudWatch Logs as a Trace Segment
+  Destination`). Enable Transaction Search before you use `v2`. Pointing the `v2` traces at `:4316` instead is not an
+  equivalent: the agent's `traces/application_signals` pipeline on that port converts spans to X-Ray
+  segments and sends them with `PutTraceSegments`, so `v2` is no longer OpenTelemetry end to end.
 
 Rules:
 
