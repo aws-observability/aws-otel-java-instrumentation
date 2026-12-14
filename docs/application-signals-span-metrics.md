@@ -61,17 +61,19 @@ metrics endpoint is not used.
   *sampled* spans, alongside the plugin's 100%-of-spans series (scope
   `cloudwatch.plugin.otel.span_metrics`). Until the connector skips marked spans, disable the
   agent's span metrics connector, or query with
-  `"@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics"`. `dual` sends traces to `:4316`
-  and is not affected. An agent-side fix is outside this change.
-- **Traces on `:4318` need Transaction Search.** `v2` sends traces as OTLP to `:4318`. The agent
-  forwards OTLP traces to the X-Ray OTLP endpoint, which only accepts them when the account's trace
-  segment destination is CloudWatch Logs (Transaction Search,
-  `aws xray update-trace-segment-destination --destination CloudWatchLogs`). Otherwise the agent
-  drops them (`HTTP 400 ... OTLP API is supported with CloudWatch Logs as a Trace Segment
-  Destination`). Enable Transaction Search before you use `v2`. Pointing the `v2` traces at `:4316`
-  instead is not equivalent: the agent's `traces/application_signals` pipeline on that port converts
-  spans to X-Ray segments and sends them with `PutTraceSegments`, so `v2` is no longer OpenTelemetry
-  end to end.
+  `"@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics"`. With its default traces
+  endpoint `dual` sends traces to `:4316` and is not affected; if `OTEL_EXPORTER_OTLP_ENDPOINT` or
+  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` sends `dual` traces to `:4318`, the same applies. An
+  agent-side fix is outside this change.
+- **Traces on `:4318` need Transaction Search.** `v2` sends traces as OTLP to `:4318`. The
+  CloudWatch agent forwards OTLP traces to the X-Ray OTLP endpoint, which only accepts them when the
+  account's trace segment destination is CloudWatch Logs (Transaction Search,
+  `aws xray update-trace-segment-destination --destination CloudWatchLogs`). Otherwise the
+  CloudWatch agent drops them (`HTTP 400 ... OTLP API is supported with CloudWatch Logs as a Trace
+  Segment Destination`). Enable Transaction Search before you use `v2`. Pointing the `v2` traces at
+  `:4316` instead is not equivalent: the CloudWatch agent's `traces/application_signals` pipeline on
+  that port converts spans to X-Ray segments and sends them with `PutTraceSegments`, so `v2` is no
+  longer OpenTelemetry end to end.
 
 Rules:
 
