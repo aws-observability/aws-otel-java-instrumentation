@@ -68,9 +68,10 @@ metrics endpoint is not used.
   segment destination is CloudWatch Logs (Transaction Search,
   `aws xray update-trace-segment-destination --destination CloudWatchLogs`). Otherwise the agent
   drops them (`HTTP 400 ... OTLP API is supported with CloudWatch Logs as a Trace Segment
-  Destination`). Enable Transaction Search before you use `v2`. Pointing the `v2` traces at `:4316` instead is not an
-  equivalent: the agent's `traces/application_signals` pipeline on that port converts spans to X-Ray
-  segments and sends them with `PutTraceSegments`, so `v2` is no longer OpenTelemetry end to end.
+  Destination`). Enable Transaction Search before you use `v2`. Pointing the `v2` traces at `:4316`
+  instead is not equivalent: the agent's `traces/application_signals` pipeline on that port converts
+  spans to X-Ray segments and sends them with `PutTraceSegments`, so `v2` is no longer OpenTelemetry
+  end to end.
 
 Rules:
 
