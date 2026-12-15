@@ -94,6 +94,25 @@ dependencies {
 }
 
 tasks {
+  // `new SecureRandom()` returns heap-stateful DRBG - not SnapStart-safe - when the JVM runs with
+  // -Djava.security.egd=file:/dev/./urandom (note the /./), a common startup-tuning flag. Re-run the
+  // ID generator tests under exactly that flag so a regression to the no-arg constructor fails here
+  // instead of silently shipping colliding IDs to SnapStart functions.
+  val snapStartEgdTest by registering(Test::class) {
+    description = "Runs the SnapStart ID generator tests under -Djava.security.egd=file:/dev/./urandom"
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    systemProperty("java.security.egd", "file:/dev/./urandom")
+    filter {
+      includeTestsMatching("software.amazon.opentelemetry.javaagent.providers.SnapStartSafeAwsXrayIdGeneratorTest")
+    }
+  }
+
+  named("check") {
+    dependsOn(snapStartEgdTest)
+  }
+
   val shadowJar by existing(ShadowJar::class) {
     archiveClassifier.set("")
 
