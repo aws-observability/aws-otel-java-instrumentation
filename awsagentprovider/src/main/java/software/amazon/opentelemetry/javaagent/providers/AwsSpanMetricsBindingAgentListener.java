@@ -19,8 +19,8 @@ import io.opentelemetry.javaagent.extension.AgentListener;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 
 /**
- * Supplies the agent's built SDK to the bundled CloudWatch plugin's span processor, when {@code
- * CLOUDWATCH_APM_MODE} (dual or v2) made ADOT register it. Does nothing otherwise.
+ * Supplies the agent's built SDK to the bundled CloudWatch plugin's span processor when {@code
+ * CLOUDWATCH_APM_MODE} is dual or v2 (ADOT claimed the span metrics wiring). Does nothing in v1.
  */
 public final class AwsSpanMetricsBindingAgentListener implements AgentListener {
 

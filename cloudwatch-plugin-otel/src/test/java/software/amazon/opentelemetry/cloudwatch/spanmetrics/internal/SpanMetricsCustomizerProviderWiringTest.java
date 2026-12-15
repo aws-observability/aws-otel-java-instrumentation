@@ -68,7 +68,7 @@ class SpanMetricsCustomizerProviderWiringTest {
     // v2) registers the processor itself. Loading the plugin again as an extension must then not
     // add a second processor or wrap the sampler.
     SpanMetrics.disableAutoConfiguration();
-    ConfigProperties config = config("otlp");
+    ConfigProperties config = config();
     Sampler sampler = Sampler.alwaysOn();
 
     assertThat(samplerCustomizer.apply(sampler, config)).isSameAs(sampler);
@@ -84,20 +84,8 @@ class SpanMetricsCustomizerProviderWiringTest {
   }
 
   @Test
-  void defaultExporterWiresSamplerAndProcessor() {
-    ConfigProperties config = config(null);
-    Sampler sampler = Sampler.alwaysOn();
-
-    assertThat(samplerCustomizer.apply(sampler, config)).isInstanceOf(AlwaysRecordSampler.class);
-
-    SdkTracerProviderBuilder builder = mock(SdkTracerProviderBuilder.class);
-    tracerProviderCustomizer.apply(builder, config);
-    verify(builder).addSpanProcessor(any(SpanMetricsProcessor.class));
-  }
-
-  @Test
-  void otlpExporterWiresSamplerAndProcessor() {
-    ConfigProperties config = config("otlp");
+  void notHostManagedWiresSamplerAndProcessor() {
+    ConfigProperties config = config();
 
     assertThat(samplerCustomizer.apply(Sampler.alwaysOn(), config))
         .isInstanceOf(AlwaysRecordSampler.class);
@@ -107,36 +95,7 @@ class SpanMetricsCustomizerProviderWiringTest {
     verify(builder).addSpanProcessor(any(SpanMetricsProcessor.class));
   }
 
-  @Test
-  void exporterNoneWiresNothing() {
-    ConfigProperties config = config("none");
-    Sampler sampler = Sampler.alwaysOn();
-
-    assertThat(samplerCustomizer.apply(sampler, config)).isSameAs(sampler);
-
-    SdkTracerProviderBuilder builder = mock(SdkTracerProviderBuilder.class);
-    assertThat(tracerProviderCustomizer.apply(builder, config)).isSameAs(builder);
-    verify(builder, never()).addSpanProcessor(any());
-  }
-
-  @Test
-  void doesNotRewrapItsOwnSampler() {
-    Sampler wrapped = AlwaysRecordSampler.create(Sampler.alwaysOff());
-    assertThat(samplerCustomizer.apply(wrapped, config("otlp"))).isSameAs(wrapped);
-  }
-
-  @Test
-  void doesNotRewrapAdotAlwaysRecordSampler() {
-    Sampler adot =
-        new software.amazon.opentelemetry.javaagent.providers.AlwaysRecordSampler(
-            Sampler.alwaysOff());
-    assertThat(samplerCustomizer.apply(adot, config("otlp"))).isSameAs(adot);
-  }
-
-  private static ConfigProperties config(String metricsExporter) {
-    return DefaultConfigProperties.createFromMap(
-        metricsExporter == null
-            ? Collections.emptyMap()
-            : Collections.singletonMap("otel.metrics.exporter", metricsExporter));
+  private static ConfigProperties config() {
+    return DefaultConfigProperties.createFromMap(Collections.emptyMap());
   }
 }

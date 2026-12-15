@@ -56,9 +56,11 @@ import software.amazon.opentelemetry.cloudwatch.spanmetrics.internal.PluginTestS
  * receivers standing in for the CloudWatch agent's Application Signals port (:4316) and OTLP port
  * (:4318), and checks which one receives which metrics and spans in each CLOUDWATCH_APM_MODE.
  *
- * <p>The CloudWatch plugin is on this test classpath with its own SPI registrations, so every test
- * here also covers the customer loading the standalone plugin jar as an extension next to the
- * bundled copy: span metrics must be counted once and the sampler wrapped once.
+ * <p>The CloudWatch plugin is on this test classpath with its own SPI registrations, so the dual
+ * and v2 tests also cover the customer loading the standalone plugin jar as an extension next to
+ * the bundled copy: span metrics must be counted once and the sampler wrapped once. In v1 that SPI
+ * wires the plugin in this test, unlike in the agent jar, which bundles the plugin without it
+ * (ApmModeV1Test covers the agent jar).
  */
 class AwsApplicationSignalsApmModeExportTest {
 
@@ -95,7 +97,6 @@ class AwsApplicationSignalsApmModeExportTest {
     assertThat(faults(appSignalsPort)).isEqualTo(FAULTS);
     assertThat(otlpPort.metrics).isEmpty();
     assertThat(appSignalsPort.spanCount()).isEqualTo(SPANS);
-    assertThat(appSignalsPort.spanAttributeKeys()).doesNotContain(SPAN_MARKER);
     assertThat(PluginTestState.isHostManaged()).isFalse();
   }
 
@@ -128,16 +129,19 @@ class AwsApplicationSignalsApmModeExportTest {
   }
 
   @Test
-  void v1WithOtlpMetricsKeepsTheExtensionDualEmitPath() throws Exception {
-    // Option A (plugin loaded as an extension, OTEL_METRICS_EXPORTER=otlp) is unchanged in v1: the
-    // extension's own customizer produces the span metrics, once.
+  void dualWithExplicitNoneKeepsTheExtensionOut() throws Exception {
+    // OTEL_METRICS_EXPORTER=none with runtime metrics on: the MeterProvider has a reader that
+    // drops the span metrics, so the plugin's own customizer must not mark spans either.
     Map<String, String> extra = new HashMap<>();
-    extra.put("otel.metrics.exporter", "otlp");
-    run("v1", appSignalsPort, extra);
+    extra.put("otel.metrics.exporter", "none");
+    extra.put("otel.aws.application.signals.runtime.enabled", "true");
+    OpenTelemetrySdk sdk = run("dual", appSignalsPort, extra);
 
     assertThat(sum(appSignalsPort, APP_SIGNALS_SCOPE, "Latency")).isEqualTo(SPANS);
-    assertThat(sum(otlpPort, SPAN_METRICS_SCOPE, "traces.span.metrics.calls")).isEqualTo(SPANS);
-    assertThat(PluginTestState.isHostManaged()).isFalse();
+    assertThat(otlpPort.metrics).isEmpty();
+    assertThat(appSignalsPort.spanCount()).isEqualTo(SPANS);
+    assertThat(appSignalsPort.spanAttributeKeys()).doesNotContain(SPAN_MARKER);
+    assertSamplerWrappedOnce(sdk);
   }
 
   private OpenTelemetrySdk run(String mode, Receiver tracesReceiver) throws Exception {

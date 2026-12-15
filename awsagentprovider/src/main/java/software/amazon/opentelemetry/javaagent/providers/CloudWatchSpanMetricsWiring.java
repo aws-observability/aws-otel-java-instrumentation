@@ -24,8 +24,8 @@ import software.amazon.opentelemetry.cloudwatch.spanmetrics.SpanMetricsProcessor
 /**
  * Wires the CloudWatch plugin for OpenTelemetry, which the agent bundles, for {@link
  * CloudWatchApmMode#DUAL} and {@link CloudWatchApmMode#V2}. The bundled copy has no SPI
- * registrations of its own, and this class is the only ADOT code that references the plugin; it is
- * not loaded in {@link CloudWatchApmMode#V1}.
+ * registrations of its own, and this class is the only ADOT code that references the plugin; in
+ * {@link CloudWatchApmMode#V1} only its claim flag is read, so no plugin class is loaded.
  *
  * <p>{@link #claim()} also turns off the plugin's own autoconfigure customizer, which is still
  * discovered when the customer loads the standalone plugin jar as a javaagent extension. The
