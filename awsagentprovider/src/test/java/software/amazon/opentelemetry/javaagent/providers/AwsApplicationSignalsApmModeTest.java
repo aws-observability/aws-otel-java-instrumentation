@@ -30,6 +30,7 @@ import static software.amazon.opentelemetry.javaagent.providers.AwsApplicationSi
 import static software.amazon.opentelemetry.javaagent.providers.AwsApplicationSignalsCustomizerProvider.OTEL_METRICS_EXPORTER;
 import static software.amazon.opentelemetry.javaagent.providers.CloudWatchApmMode.CLOUDWATCH_APM_MODE_CONFIG;
 
+import io.opentelemetry.contrib.awsxray.AwsXrayRemoteSampler;
 import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizer;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.internal.DefaultConfigProperties;
@@ -177,9 +178,8 @@ class AwsApplicationSignalsApmModeTest {
   }
 
   @Test
-  void v1WithExplicitOtlpMetricsKeepsTheExtensionPathWorking() {
-    // Option A: the plugin loaded as an extension with OTEL_METRICS_EXPORTER=otlp. ADOT must leave
-    // the wiring to the extension in v1.
+  void v1WithExplicitOtlpMetricsRegistersNoSpanMetrics() {
+    // An OTLP metrics exporter alone does not turn span metrics on: only dual and v2 do.
     Map<String, String> props = appSignals(mode("v1"));
     props.put(OTEL_METRICS_EXPORTER, "otlp");
     ConfigProperties config = effective(props);
@@ -236,7 +236,8 @@ class AwsApplicationSignalsApmModeTest {
     provider.customizeSampler(Sampler.alwaysOn(), config);
     assertThat(processorTypes(config))
         .containsExactly(AttributePropagatingSpanProcessor.class, AwsSpanMetricsProcessor.class);
-    assertThat(CloudWatchSpanMetricsWiring.isClaimed()).isFalse();
+    // Still claimed, so a plugin jar loaded as an extension stays out too.
+    assertThat(PluginTestState.isHostManaged()).isTrue();
     assertThat(messages(Level.WARNING))
         .anyMatch(m -> m.contains("CLOUDWATCH_APM_MODE=dual") && m.contains("none"));
   }
@@ -396,29 +397,37 @@ class AwsApplicationSignalsApmModeTest {
         .hasSize(1);
   }
 
-  @Test
-  void extensionPluginCustomizerStillWiresInV1() {
-    ConfigProperties config = effective(otlpV1());
-    BiFunction<SdkTracerProviderBuilder, ConfigProperties, SdkTracerProviderBuilder> pluginTracer =
-        pluginTracerProviderCustomizer();
+  @ParameterizedTest
+  @ValueSource(strings = {"v1", "dual", "v2"})
+  void wrapsXraySamplerAndKeepsItForAdaptiveSampling(String apmMode) {
+    ConfigProperties config = effective(appSignals(mode(apmMode)));
+    AwsXrayRemoteSampler xray = mock(AwsXrayRemoteSampler.class);
 
-    provider.customizeSampler(Sampler.alwaysOn(), config);
-    SdkTracerProviderBuilder builder = mock(SdkTracerProviderBuilder.class);
-    provider.customizeTracerProviderBuilder(builder, config);
-    pluginTracer.apply(builder, config);
-    ArgumentCaptor<SpanProcessor> processors = ArgumentCaptor.forClass(SpanProcessor.class);
-    verify(builder, atLeastOnce()).addSpanProcessor(processors.capture());
-    assertThat(processors.getAllValues().stream().filter(p -> p instanceof SpanMetricsProcessor))
-        .hasSize(1);
+    assertThat(provider.customizeSampler(xray, config)).isInstanceOf(AlwaysRecordSampler.class);
+    // The captured X-Ray sampler is what receives the exporter for adaptive sampling.
+    provider.customizeSpanExporter(mock(SpanExporter.class), config);
+    verify(xray).setSpanExporter(any());
+  }
+
+  @Test
+  void doesNotRewrapItsOwnRecordForcingSampler() {
+    Sampler wrapped = AlwaysRecordSampler.create(Sampler.alwaysOff());
+
+    assertThat(provider.customizeSampler(wrapped, effective(appSignals(mode("dual")))))
+        .isSameAs(wrapped);
+  }
+
+  @Test
+  void doesNotRewrapTheCloudWatchPluginSampler() {
+    Sampler plugin =
+        software.amazon.opentelemetry.cloudwatch.spanmetrics.AlwaysRecordSampler.create(
+            Sampler.alwaysOff());
+
+    assertThat(provider.customizeSampler(plugin, effective(appSignals(mode("dual")))))
+        .isSameAs(plugin);
   }
 
   // ---- Helpers ----
-
-  private static Map<String, String> otlpV1() {
-    Map<String, String> props = appSignals(new HashMap<>());
-    props.put(OTEL_METRICS_EXPORTER, "otlp");
-    return props;
-  }
 
   @SuppressWarnings("unchecked")
   private static BiFunction<Sampler, ConfigProperties, Sampler> pluginSamplerCustomizer() {

@@ -81,30 +81,13 @@ Add the jar to the agent's extensions list:
 OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
 ```
 
-#### With the ADOT Java agent and Application Signals
-
-The ADOT Java agent bundles this plugin: set `CLOUDWATCH_APM_MODE=dual` (Application Signals metrics
-and span metrics) or `CLOUDWATCH_APM_MODE=v2` (span metrics only) and no extension is needed. To load
-this jar as an extension next to the default Application Signals mode (`v1`) instead, enable an OTLP
-metrics exporter (Application Signals sets `OTEL_METRICS_EXPORTER=none` by default, which keeps the
-plugin inert):
-
-```
-OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true
-OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
-OTEL_METRICS_EXPORTER=otlp
-OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://<cloudwatch-agent-host>:4318/v1/metrics
-```
-
-The CloudWatch agent does not accept OTLP metrics on `:4318` by default; the Application Signals
-configuration only opens `:4315`/`:4316`. Enable the OTLP pipeline with the `opentelemetry.collect.otlp`
-section of the agent configuration (CloudWatch agent 1.300070.0+), or start the agent with the
-`-c default:otel` preset (1.300071.0+). The agent binds `127.0.0.1:4318` by default; set
-`http_endpoint` (for example `0.0.0.0:4318`) when the application runs on another host or container.
-The Amazon CloudWatch Observability EKS add-on enables this pipeline by default from chart version
-8.0.1.
-
-See [Application Signals with OpenTelemetry span metrics](../docs/application-signals-span-metrics.md).
+The ADOT Java agent bundles this plugin. With Application Signals, set `CLOUDWATCH_APM_MODE=dual` or
+`v2` instead of loading this jar as an extension; see
+[Application Signals with OpenTelemetry span metrics](../docs/application-signals-span-metrics.md).
+Do not load this jar as an extension of the ADOT Java agent in the default mode (`v1`), with any
+metrics exporter: it is not a supported setup, and by default the agent keeps a metrics reader that
+drops every instrument but its runtime metrics, so the plugin would mark spans while its span
+metrics are dropped.
 
 ### 2. Spring Boot starter
 
@@ -157,12 +140,13 @@ cost are unchanged. Your `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` setti
 - **One OpenTelemetry instance per classloader.** The plugin binds to the first OpenTelemetry
   instance it sees and records all span metrics through that instance's `MeterProvider`. If an
   application builds more than one SDK in the same classloader, span metrics use the first one.
-- **Requires a configured metrics pipeline.** If the host has no metrics pipeline
-  (`OTEL_METRICS_EXPORTER=none`, or a `MeterProvider` with no reader), the plugin stays inert: it
+- **Requires a configured metrics pipeline.** If the host has no metrics pipeline (e.g.
+  `OTEL_METRICS_EXPORTER=none` or a `MeterProvider` with no reader), the plugin stays inert: it
   records nothing and does not mark spans, so downstream span-metric generation still produces the
-  metrics from the sampled spans. Under `OTEL_METRICS_EXPORTER=none` this holds even when the host
-  keeps a reader of its own (as the ADOT Java agent does with Application Signals). Configure a
-  metrics exporter to get in-process span metrics.
+  metrics from the sampled spans. This relies on the `MeterProvider` having no reader at all: a host
+  that keeps a reader of its own and drops the plugin's instruments (as the ADOT Java agent does in
+  its default Application Signals mode) gets marked spans without span metrics. Configure a metrics
+  exporter to get in-process span metrics.
 - **Declarative (file-based) SDK configuration is not supported.** When the SDK is built from a
   declarative configuration file (`OTEL_EXPERIMENTAL_CONFIG_FILE` / `otel.experimental.config.file`),
   the autoconfigure customizer and post-build hooks the plugin relies on do not run, so the plugin

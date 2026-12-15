@@ -488,18 +488,12 @@ public final class AwsApplicationSignalsCustomizerProvider
         }
       }
       this.sampler = sampler;
-    } else if ("xray".equals(configProps.getString(OTEL_TRACES_SAMPLER))) {
-      // Another customizer provider wrapped the X-Ray sampler before this one ran, so adaptive
-      // sampling and the X-Ray sampler's span-metrics hooks cannot be wired up.
-      logger.log(
-          Level.WARNING,
-          "Expected the AWS X-Ray remote sampler but got {0}; X-Ray adaptive sampling is disabled."
-              + " A customizer provider that wraps the sampler must run after the ADOT customizers.",
-          sampler.getDescription());
     }
-    if (registersSpanMetrics(configProps)) {
+    if (apmMode(configProps).emitsSpanMetrics()) {
       // Before the plugin's own customizer runs (it is ordered last), so a plugin jar also loaded
-      // as an extension neither wraps the sampler nor adds a second span processor.
+      // as an extension neither wraps the sampler nor adds a second span processor. Also under
+      // OTEL_METRICS_EXPORTER=none, where ADOT adds no span processor: the extension would
+      // otherwise mark spans while the span metrics are dropped.
       CloudWatchSpanMetricsWiring.claim();
     }
     if (isApplicationSignalsEnabled(configProps) && !isRecordForcingSampler(sampler)) {
@@ -508,9 +502,10 @@ public final class AwsApplicationSignalsCustomizerProvider
     return sampler;
   }
 
-  // Samplers that already turn DROP into RECORD_ONLY. Wrapping them again only adds a call per
-  // span.
-  // The CloudWatch plugin's sampler is matched by name: ADOT does not depend on the plugin.
+  // Samplers that already turn DROP into RECORD_ONLY; wrapping them again only adds a call per
+  // span. A safety net: the CloudWatch plugin's customizer (loaded as an extension) is ordered last
+  // and stands down in dual and v2, so its sampler is not expected here. Matched by name because
+  // this check must not load the plugin's classes in v1.
   static boolean isRecordForcingSampler(Sampler sampler) {
     return sampler instanceof AlwaysRecordSampler
         || CLOUDWATCH_PLUGIN_ALWAYS_RECORD_SAMPLER.equals(sampler.getClass().getName());
