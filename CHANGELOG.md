@@ -13,6 +13,14 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
 
 ## Unreleased
 
+- feat: bundle the CloudWatch plugin for OpenTelemetry and add `CLOUDWATCH_APM_MODE` (`v1` default, `dual`,
+  `v2`) to choose between Application Signals metrics, OpenTelemetry span metrics (`traces.span.metrics.*`
+  through the OTLP metrics exporter), or both, with one setting
+  ([docs](docs/application-signals-span-metrics.md), [#1511](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1511))
+
+- fix: do not send empty requests to the Application Signals endpoint when a standard metrics exporter is
+  configured and the runtime metrics have no data ([#1511](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1511))
+
 - fix: in Lambda, generate trace and span IDs from a CSPRNG (`java.security.SecureRandom`) instead of
   `ThreadLocalRandom`, so IDs stay unique across SnapStart restores. `ThreadLocalRandom` seed state is
   captured in the snapshot, so every execution environment restored from it replayed the same ID

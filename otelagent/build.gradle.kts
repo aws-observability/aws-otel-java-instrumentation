@@ -62,10 +62,35 @@ val shadowClasspath by configurations.creating {
   }
 }
 
+// The CloudWatch plugin for OpenTelemetry (span metrics), resolved from the included build (see
+// settings.gradle.kts). It is bundled with its SPI registrations stripped, see
+// cloudwatchPluginBundled below.
+val cloudwatchPlugin by configurations.creating {
+  isCanBeResolved = true
+  isCanBeConsumed = false
+  isTransitive = false
+}
+
 // Bootstrap bridge JARs to be embedded at the root of the agent JAR (bootstrap classpath).
 val bootstrapBridge by configurations.creating {
   isCanBeResolved = true
   isCanBeConsumed = false
+}
+
+// The plugin's classes, without the plugin's own wiring: its META-INF/services entries
+// (AutoConfigurationCustomizerProvider, AgentListener) would turn span metrics on in every ADOT app.
+// AwsApplicationSignalsCustomizerProvider registers the span processor itself when
+// CLOUDWATCH_APM_MODE is dual or v2. The Spring Boot 3 auto-configuration (Java 17 class files) is
+// dropped too: it only applies to the OTel Spring Boot starter, never to the agent.
+val cloudwatchPluginBundled by tasks.registering(Jar::class) {
+  archiveFileName.set("cloudwatch-plugin-otel-bundled.jar")
+  destinationDirectory.set(layout.buildDirectory.dir("cloudwatch-plugin"))
+  from(cloudwatchPlugin.elements.map { jars -> jars.map { zipTree(it) } }) {
+    exclude("META-INF/services/**")
+    exclude("META-INF/spring/**")
+    exclude("**/SpanMetricsSpringAutoConfiguration*.class")
+    exclude("META-INF/MANIFEST.MF")
+  }
 }
 
 dependencies {
@@ -80,6 +105,8 @@ dependencies {
   javaagentLibs(project(":instrumentation:logback-1.0"))
   javaagentLibs(project(":instrumentation:jmx-metrics"))
   javaagentLibs(project(":instrumentation:serviceevents"))
+  cloudwatchPlugin("software.amazon.opentelemetry:cloudwatch-plugin-otel")
+  javaagentLibs(files(cloudwatchPluginBundled))
 
   // Bootstrap bridges for cross-classloader support.
   bootstrapBridge(project(":di-bootstrap-bridge"))

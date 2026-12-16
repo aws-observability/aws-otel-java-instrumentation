@@ -38,9 +38,10 @@ The metrics are emitted under the instrumentation scope `cloudwatch.plugin.otel.
 application's existing `MeterProvider` — they flow wherever your other metrics already go.
 
 The plugin also **writes these two attributes onto every recorded span** (not just the metrics). The
-`aws.otel.span.metrics.schema` attribute marks the span so downstream span-metric generation can tell
-the metric was already produced in-process and skip regenerating it. This is a visible modification to
-your spans.
+`aws.otel.span.metrics.schema` attribute marks the span so the CloudWatch backend's span-metric
+generation can tell the metric was already produced in-process and skip regenerating it. Other
+span-metric generators, such as the OpenTelemetry Collector `spanmetrics` connector, do not read the
+marker. This is a visible modification to your spans.
 
 ## Requirements & compatibility
 
@@ -79,6 +80,14 @@ Add the jar to the agent's extensions list:
 ```
 OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
 ```
+
+The ADOT Java agent bundles this plugin. With Application Signals, set `CLOUDWATCH_APM_MODE=dual` or
+`v2` instead of loading this jar as an extension; see
+[Application Signals with OpenTelemetry span metrics](../docs/application-signals-span-metrics.md).
+Do not load this jar as an extension of the ADOT Java agent in the default mode (`v1`), with any
+metrics exporter: it is not a supported setup, and by default the agent keeps a metrics reader that
+drops every instrument but its runtime metrics, so the plugin would mark spans while its span
+metrics are dropped.
 
 ### 2. Spring Boot starter
 
@@ -134,7 +143,10 @@ cost are unchanged. Your `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` setti
 - **Requires a configured metrics pipeline.** If the host has no metrics pipeline (e.g.
   `OTEL_METRICS_EXPORTER=none` or a `MeterProvider` with no reader), the plugin stays inert: it
   records nothing and does not mark spans, so downstream span-metric generation still produces the
-  metrics from the sampled spans. Configure a metrics exporter to get in-process span metrics.
+  metrics from the sampled spans. This relies on the `MeterProvider` having no reader at all: a host
+  that keeps a reader of its own and drops the plugin's instruments (as the ADOT Java agent does in
+  its default Application Signals mode) gets marked spans without span metrics. Configure a metrics
+  exporter to get in-process span metrics.
 - **Declarative (file-based) SDK configuration is not supported.** When the SDK is built from a
   declarative configuration file (`OTEL_EXPERIMENTAL_CONFIG_FILE` / `otel.experimental.config.file`),
   the autoconfigure customizer and post-build hooks the plugin relies on do not run, so the plugin

@@ -2,6 +2,13 @@
 
 ### Unreleased
 
+* Add `SpanMetrics.disableAutoConfiguration()` for distributions that bundle the plugin and wire
+  `SpanMetricsProcessor` themselves (the ADOT Java agent with `CLOUDWATCH_APM_MODE=dual` or `v2`).
+  The plugin's autoconfigure customizer then neither wraps the sampler nor adds a span processor, so
+  loading the plugin again as a javaagent extension does not double the span metrics. The plugin's
+  customizer now runs after all other autoconfigure customizers, so it sees a call made from the
+  distribution's own sampler customizer.
+
 * Fix unbounded span metrics cardinality on SERVER spans: the legacy fallback for
   `server.address`/`server.port` now uses `net.host.name`/`net.host.port` on SERVER spans instead
   of `net.peer.name`/`net.peer.port`, which describe the client (including its ephemeral port).
