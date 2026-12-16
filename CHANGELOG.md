@@ -13,9 +13,18 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
 
 ## Unreleased
 
+- fix: in Lambda, generate trace and span IDs from a CSPRNG (`java.security.SecureRandom`) instead of
+  `ThreadLocalRandom`, so IDs stay unique across SnapStart restores. `ThreadLocalRandom` seed state is
+  captured in the snapshot, so every execution environment restored from it replayed the same ID
+  sequence, producing colliding span IDs and, within the same second, colliding trace IDs. Set
+  `OTEL_AWS_SNAPSTART_SAFE_ID_GENERATOR_ENABLED` to override the default (on in Lambda, off elsewhere)
 - fix: in Lambda, treat empty `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` values as
   unset, so traces fall back to the X-Ray UDP exporter again instead of being dropped
   ([#1500](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1500))
+- fix: with Application Signals enabled outside Lambda, no longer default `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`
+  to `http://localhost:4316/v1/traces` when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so traces go to the
+  configured generic endpoint as the OTLP exporter spec requires. An empty generic endpoint is treated as unset
+  ([#1506](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1506))
 
 ## v2.33.0 - 2026-11-11
 
