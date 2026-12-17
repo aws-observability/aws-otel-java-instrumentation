@@ -3,7 +3,15 @@ locals {
   architecture = var.architecture == "x86_64" ? "amd64" : "arm64"
 }
 
+# The role, policy and attachments below are only created when no pre-provisioned
+# execution role is passed in via lambda_role_arn. A pre-provisioned role is used
+# as-is and must already provide:
+#   - trust policy: sts:AssumeRole for principal lambda.amazonaws.com
+#   - AWSLambdaBasicExecutionRole (arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole)
+#   - AWSXRayDaemonWriteAccess (arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess)
+#   - S3ListBucketsPolicy equivalent: s3:ListAllMyBuckets on "*"
 resource "aws_iam_role" "lambda_role" {
+  count              = var.lambda_role_arn == "" ? 1 : 0
   name               = "lambda_execution_role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17",
@@ -16,6 +24,7 @@ resource "aws_iam_role" "lambda_role" {
 }
 
 resource "aws_iam_policy" "s3_access" {
+  count       = var.lambda_role_arn == "" ? 1 : 0
   name        = "S3ListBucketsPolicy"
   description = "Allow Lambda to list buckets"
   policy      = jsonencode({
@@ -29,17 +38,20 @@ resource "aws_iam_policy" "s3_access" {
 }
 
 resource "aws_iam_role_policy_attachment" "attach_execution_role_policy" {
-  role       = aws_iam_role.lambda_role.name
+  count      = var.lambda_role_arn == "" ? 1 : 0
+  role       = aws_iam_role.lambda_role[0].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
 resource "aws_iam_role_policy_attachment" "attach_s3_policy" {
-  role       = aws_iam_role.lambda_role.name
-  policy_arn = aws_iam_policy.s3_access.arn
+  count      = var.lambda_role_arn == "" ? 1 : 0
+  role       = aws_iam_role.lambda_role[0].name
+  policy_arn = aws_iam_policy.s3_access[0].arn
 }
 
 resource "aws_iam_role_policy_attachment" "attach_xray_policy" {
-  role       = aws_iam_role.lambda_role.name
+  count      = var.lambda_role_arn == "" ? 1 : 0
+  role       = aws_iam_role.lambda_role[0].name
   policy_arn = "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess"
 }
 
@@ -48,7 +60,7 @@ resource "aws_lambda_function" "sampleLambdaFunction" {
   runtime          = var.runtime
   timeout          = 300
   handler          = "com.amazon.sampleapp.LambdaHandler::handleRequest"
-  role             = aws_iam_role.lambda_role.arn
+  role             = var.lambda_role_arn != "" ? var.lambda_role_arn : aws_iam_role.lambda_role[0].arn
   filename         = "${path.module}/../build/distributions/lambda-function.zip"
   source_code_hash = filebase64sha256("${path.module}/../build/distributions/lambda-function.zip")
   architectures    = [var.architecture]
