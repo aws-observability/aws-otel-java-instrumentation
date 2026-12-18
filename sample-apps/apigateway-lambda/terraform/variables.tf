@@ -29,6 +29,12 @@ variable "adot_layer_arn" {
   default     = null
 }
 
+variable "lambda_role_arn" {
+  type        = string
+  description = "ARN of an existing IAM role to use as the Lambda execution role. If empty, a new role is created. A supplied role must trust lambda.amazonaws.com (sts:AssumeRole) and grant the same permissions as the created role: AWSLambdaBasicExecutionRole, AWSXRayDaemonWriteAccess and S3ListBucketsPolicy (s3:ListAllMyBuckets on *)."
+  default     = ""
+}
+
 ## API Gateway related configurations
 variable "api_gateway_name" {
   type        = string
