@@ -13,6 +13,11 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
 
 ## Unreleased
 
+- fix: with Application Signals enabled, do not wrap the sampler again when it already records every span
+  (for example when the CloudWatch plugin for OpenTelemetry is loaded as an extension), and warn when the
+  X-Ray remote sampler was wrapped by another customizer before ADOT could configure adaptive sampling.
+  Document running Application Signals with the plugin's OpenTelemetry span metrics
+  ([docs](docs/application-signals-span-metrics.md))
 - fix: in Lambda, generate trace and span IDs from a CSPRNG (`java.security.SecureRandom`) instead of
   `ThreadLocalRandom`, so IDs stay unique across SnapStart restores. `ThreadLocalRandom` seed state is
   captured in the snapshot, so every execution environment restored from it replayed the same ID
