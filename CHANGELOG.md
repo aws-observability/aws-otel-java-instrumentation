@@ -13,6 +13,9 @@ If your change does not need a CHANGELOG entry, add the "skip changelog" label t
 
 ## Unreleased
 
+- fix: in Lambda, UDP span exports larger than the 65,507 byte datagram limit are split across datagrams instead of
+  being dropped with `Message too long`; a single oversized span has its longest string attributes truncated and is
+  marked with `aws.otel.udp.truncated`. A failed datagram no longer stops the remaining datagrams from being sent
 - Nightly dependency update: OpenTelemetry 2.34.0/1.63.0
   ([#1499](https://github.com/aws-observability/aws-otel-java-instrumentation/pull/1499))
 - `aws-opentelemetry-propagator` now gets `AwsXrayPropagator` from
