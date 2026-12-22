@@ -87,8 +87,8 @@ import software.amazon.opentelemetry.javaagent.providers.exporter.otlp.aws.trace
  * otel.aws.application.signals.enabled or the environment variable
  * OTEL_AWS_APPLICATION_SIGNALS_ENABLED. This flag is disabled by default.
  *
- * <p>With Application Signals enabled (outside Lambda), {@code CLOUDWATCH_APM_MODE} ({@code
- * cloudwatch.apm.mode}) selects which metrics are emitted, see {@link CloudWatchApmMode}: {@code
+ * <p>With Application Signals enabled (outside Lambda), {@code OTEL_AWS_CW_APM_MODE} ({@code
+ * otel.aws.cw.apm.mode}) selects which metrics are emitted, see {@link CloudWatchApmMode}: {@code
  * v1} (default) is the behavior above; {@code dual} adds the bundled CloudWatch plugin span metrics
  * through the OTLP metrics exporter; {@code v2} emits only those span metrics and drops
  * AwsSpanMetricsProcessor and the Application Signals metrics exporter. All modes keep the
@@ -174,7 +174,7 @@ public final class AwsApplicationSignalsCustomizerProvider
       "otel.aws.application.signals.exporter.endpoint";
   private static final String OTEL_EXPORTER_OTLP_PROTOCOL = "otel.exporter.otlp.protocol";
   static final String OTEL_EXPORTER_OTLP_ENDPOINT = "otel.exporter.otlp.endpoint";
-  // CLOUDWATCH_APM_MODE=dual|v2 defaults: the CloudWatch agent's OTLP/HTTP receiver.
+  // OTEL_AWS_CW_APM_MODE=dual|v2 defaults: the CloudWatch agent's OTLP/HTTP receiver.
   static final String DEFAULT_SPAN_METRICS_ENDPOINT = "http://localhost:4318/v1/metrics";
   static final String DEFAULT_V2_TRACES_ENDPOINT = "http://localhost:4318/v1/traces";
   static final String OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = "otel.exporter.otlp.traces.endpoint";
@@ -353,7 +353,7 @@ public final class AwsApplicationSignalsCustomizerProvider
   }
 
   /**
-   * Resolves {@code CLOUDWATCH_APM_MODE} with Application Signals enabled and logs the result once
+   * Resolves {@code OTEL_AWS_CW_APM_MODE} with Application Signals enabled and logs the result once
    * per SDK build. On Lambda the mode is ignored (Lambda never emits Application Signals metrics
    * from the function) and {@link CloudWatchApmMode#V1} is returned.
    */
@@ -363,7 +363,7 @@ public final class AwsApplicationSignalsCustomizerProvider
       if (CloudWatchApmMode.isSet(configProps)) {
         logger.log(
             Level.INFO,
-            "CLOUDWATCH_APM_MODE is ignored on AWS Lambda; Lambda behavior is unchanged.");
+            "OTEL_AWS_CW_APM_MODE is ignored on AWS Lambda; Lambda behavior is unchanged.");
       }
       return CloudWatchApmMode.V1;
     }
@@ -400,7 +400,7 @@ public final class AwsApplicationSignalsCustomizerProvider
   }
 
   /**
-   * The CLOUDWATCH_APM_MODE in effect: {@link CloudWatchApmMode#V1} unless Application Signals is
+   * The OTEL_AWS_CW_APM_MODE in effect: {@link CloudWatchApmMode#V1} unless Application Signals is
    * enabled outside Lambda.
    */
   private CloudWatchApmMode apmMode(ConfigProperties configProps) {
@@ -562,7 +562,7 @@ public final class AwsApplicationSignalsCustomizerProvider
                 + " metrics exporter");
       } else if (apmMode.emitsSpanMetrics()) {
         logger.warning(
-            "CLOUDWATCH_APM_MODE="
+            "OTEL_AWS_CW_APM_MODE="
                 + apmMode.configValue()
                 + " but OTEL_METRICS_EXPORTER=none: span metrics are disabled. Unset"
                 + " OTEL_METRICS_EXPORTER or set it to otlp.");

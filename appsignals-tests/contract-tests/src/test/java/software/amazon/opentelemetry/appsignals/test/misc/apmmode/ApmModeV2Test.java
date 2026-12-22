@@ -23,7 +23,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import software.amazon.opentelemetry.appsignals.test.utils.AppSignalsConstants;
 
-/** CLOUDWATCH_APM_MODE=v2: only the plugin span metrics; spans keep the aws.* attributes. */
+/** OTEL_AWS_CW_APM_MODE=v2: only the plugin span metrics; spans keep the aws.* attributes. */
 @Testcontainers(disabledWithoutDocker = true)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class ApmModeV2Test extends ApmModeContractTestBase {

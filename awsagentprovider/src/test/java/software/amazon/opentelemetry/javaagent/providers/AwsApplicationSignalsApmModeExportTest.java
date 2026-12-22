@@ -54,7 +54,7 @@ import software.amazon.opentelemetry.cloudwatch.spanmetrics.internal.PluginTestS
 /**
  * Builds the SDK through autoconfigure, the way the agent does, with two in-process OTLP/HTTP
  * receivers standing in for the CloudWatch agent's Application Signals port (:4316) and OTLP port
- * (:4318), and checks which one receives which metrics and spans in each CLOUDWATCH_APM_MODE.
+ * (:4318), and checks which one receives which metrics and spans in each OTEL_AWS_CW_APM_MODE.
  *
  * <p>The CloudWatch plugin is on this test classpath with its own SPI registrations, so the dual
  * and v2 tests also cover the customer loading the standalone plugin jar as an extension next to
@@ -153,7 +153,7 @@ class AwsApplicationSignalsApmModeExportTest {
     Map<String, String> props = new HashMap<>();
     props.put("otel.aws.application.signals.enabled", "true");
     props.put("otel.aws.application.signals.runtime.enabled", "false");
-    props.put("cloudwatch.apm.mode", mode);
+    props.put("otel.aws.cw.apm.mode", mode);
     props.put("otel.service.name", "apm-mode-test");
     // Not the X-Ray sampler: it would poll localhost:2000. AlwaysRecordSampler wraps any sampler.
     props.put("otel.traces.sampler", "parentbased_always_on");

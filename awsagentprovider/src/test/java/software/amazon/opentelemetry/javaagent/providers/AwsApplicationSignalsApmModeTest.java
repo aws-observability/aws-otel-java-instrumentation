@@ -28,7 +28,7 @@ import static software.amazon.opentelemetry.javaagent.providers.AwsApplicationSi
 import static software.amazon.opentelemetry.javaagent.providers.AwsApplicationSignalsCustomizerProvider.OTEL_EXPORTER_OTLP_METRICS_PROTOCOL;
 import static software.amazon.opentelemetry.javaagent.providers.AwsApplicationSignalsCustomizerProvider.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
 import static software.amazon.opentelemetry.javaagent.providers.AwsApplicationSignalsCustomizerProvider.OTEL_METRICS_EXPORTER;
-import static software.amazon.opentelemetry.javaagent.providers.CloudWatchApmMode.CLOUDWATCH_APM_MODE_CONFIG;
+import static software.amazon.opentelemetry.javaagent.providers.CloudWatchApmMode.OTEL_AWS_CW_APM_MODE_CONFIG;
 
 import io.opentelemetry.contrib.awsxray.AwsXrayRemoteSampler;
 import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizer;
@@ -61,7 +61,7 @@ import software.amazon.opentelemetry.cloudwatch.spanmetrics.SpanMetricsProcessor
 import software.amazon.opentelemetry.cloudwatch.spanmetrics.internal.PluginTestState;
 import software.amazon.opentelemetry.cloudwatch.spanmetrics.internal.SpanMetricsCustomizerProvider;
 
-/** CLOUDWATCH_APM_MODE (v1 / dual / v2) in the Application Signals customizer. */
+/** OTEL_AWS_CW_APM_MODE (v1 / dual / v2) in the Application Signals customizer. */
 class AwsApplicationSignalsApmModeTest {
 
   private final AwsApplicationSignalsCustomizerProvider provider =
@@ -133,7 +133,7 @@ class AwsApplicationSignalsApmModeTest {
 
     assertThat(invalid).isEqualTo(customize(appSignals(new HashMap<>())));
     assertThat(messages(Level.WARNING))
-        .anyMatch(m -> m.contains("Invalid CLOUDWATCH_APM_MODE") && m.contains("v3"));
+        .anyMatch(m -> m.contains("Invalid OTEL_AWS_CW_APM_MODE") && m.contains("v3"));
   }
 
   @Test
@@ -239,7 +239,7 @@ class AwsApplicationSignalsApmModeTest {
     // Still claimed, so a plugin jar loaded as an extension stays out too.
     assertThat(PluginTestState.isHostManaged()).isTrue();
     assertThat(messages(Level.WARNING))
-        .anyMatch(m -> m.contains("CLOUDWATCH_APM_MODE=dual") && m.contains("none"));
+        .anyMatch(m -> m.contains("OTEL_AWS_CW_APM_MODE=dual") && m.contains("none"));
   }
 
   // ---- v2 ----
@@ -490,7 +490,7 @@ class AwsApplicationSignalsApmModeTest {
 
   private static Map<String, String> mode(String value) {
     Map<String, String> props = new HashMap<>();
-    props.put(CLOUDWATCH_APM_MODE_CONFIG, value);
+    props.put(OTEL_AWS_CW_APM_MODE_CONFIG, value);
     return props;
   }
 

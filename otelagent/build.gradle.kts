@@ -80,7 +80,7 @@ val bootstrapBridge by configurations.creating {
 // The plugin's classes, without the plugin's own wiring: its META-INF/services entries
 // (AutoConfigurationCustomizerProvider, AgentListener) would turn span metrics on in every ADOT app.
 // AwsApplicationSignalsCustomizerProvider registers the span processor itself when
-// CLOUDWATCH_APM_MODE is dual or v2. The Spring Boot 3 auto-configuration (Java 17 class files) is
+// OTEL_AWS_CW_APM_MODE is dual or v2. The Spring Boot 3 auto-configuration (Java 17 class files) is
 // dropped too: it only applies to the OTel Spring Boot starter, never to the agent.
 val cloudwatchPluginBundled by tasks.registering(Jar::class) {
   archiveFileName.set("cloudwatch-plugin-otel-bundled.jar")

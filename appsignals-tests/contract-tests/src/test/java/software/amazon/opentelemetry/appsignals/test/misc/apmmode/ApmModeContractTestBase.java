@@ -28,9 +28,9 @@ import software.amazon.opentelemetry.appsignals.test.utils.ResourceScopeMetric;
 import software.amazon.opentelemetry.appsignals.test.utils.ResourceScopeSpan;
 
 /**
- * CLOUDWATCH_APM_MODE with the agent's bundled CloudWatch plugin (no extension). The mock collector
- * receives both the Application Signals metrics and the OTLP metrics exporter output, so the tests
- * tell them apart by instrumentation scope.
+ * OTEL_AWS_CW_APM_MODE with the agent's bundled CloudWatch plugin (no extension). The mock
+ * collector receives both the Application Signals metrics and the OTLP metrics exporter output, so
+ * the tests tell them apart by instrumentation scope.
  */
 abstract class ApmModeContractTestBase extends ContractTestBase {
 
@@ -62,7 +62,7 @@ abstract class ApmModeContractTestBase extends ContractTestBase {
     // default it to otlp. Point the OTLP metrics exporter at the mock collector (gRPC, like the
     // rest of the contract tests).
     return Map.of(
-        "CLOUDWATCH_APM_MODE",
+        "OTEL_AWS_CW_APM_MODE",
         apmMode(),
         "OTEL_METRICS_EXPORTER",
         "otlp",

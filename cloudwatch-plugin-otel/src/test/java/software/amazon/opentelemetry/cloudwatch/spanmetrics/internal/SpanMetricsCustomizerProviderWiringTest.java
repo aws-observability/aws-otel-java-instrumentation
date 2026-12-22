@@ -64,7 +64,7 @@ class SpanMetricsCustomizerProviderWiringTest {
 
   @Test
   void hostManagedWiresNothing() {
-    // A distribution that bundles the plugin (the ADOT Java agent with CLOUDWATCH_APM_MODE=dual or
+    // A distribution that bundles the plugin (the ADOT Java agent with OTEL_AWS_CW_APM_MODE=dual or
     // v2) registers the processor itself. Loading the plugin again as an extension must then not
     // add a second processor or wrap the sampler.
     SpanMetrics.disableAutoConfiguration();

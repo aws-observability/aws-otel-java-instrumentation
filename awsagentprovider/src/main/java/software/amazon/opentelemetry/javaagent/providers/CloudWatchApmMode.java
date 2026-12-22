@@ -22,8 +22,8 @@ import java.util.logging.Logger;
 
 /**
  * Which CloudWatch application performance monitoring (APM) metrics the agent emits with
- * Application Signals enabled. Set with {@code CLOUDWATCH_APM_MODE} or {@code
- * -Dcloudwatch.apm.mode}.
+ * Application Signals enabled. Set with {@code OTEL_AWS_CW_APM_MODE} or {@code
+ * -Dotel.aws.cw.apm.mode}.
  *
  * <ul>
  *   <li>{@link #V1} (default): Application Signals metrics to the Application Signals endpoint
@@ -41,7 +41,7 @@ enum CloudWatchApmMode {
   DUAL,
   V2;
 
-  static final String CLOUDWATCH_APM_MODE_CONFIG = "cloudwatch.apm.mode";
+  static final String OTEL_AWS_CW_APM_MODE_CONFIG = "otel.aws.cw.apm.mode";
 
   private static final Logger logger = Logger.getLogger(CloudWatchApmMode.class.getName());
 
@@ -55,14 +55,14 @@ enum CloudWatchApmMode {
     return this != V1;
   }
 
-  /** Lower-case name, as set in {@code CLOUDWATCH_APM_MODE}. */
+  /** Lower-case name, as set in {@code OTEL_AWS_CW_APM_MODE}. */
   String configValue() {
     return name().toLowerCase(Locale.ROOT);
   }
 
-  /** Whether {@code cloudwatch.apm.mode} is set to a non-empty value. */
+  /** Whether {@code otel.aws.cw.apm.mode} is set to a non-empty value. */
   static boolean isSet(ConfigProperties configProps) {
-    String value = configProps.getString(CLOUDWATCH_APM_MODE_CONFIG);
+    String value = configProps.getString(OTEL_AWS_CW_APM_MODE_CONFIG);
     return value != null && !value.trim().isEmpty();
   }
 
@@ -71,18 +71,18 @@ enum CloudWatchApmMode {
    * Matching is case-insensitive.
    */
   static CloudWatchApmMode resolve(ConfigProperties configProps) {
-    CloudWatchApmMode mode = parse(configProps.getString(CLOUDWATCH_APM_MODE_CONFIG));
+    CloudWatchApmMode mode = parse(configProps.getString(OTEL_AWS_CW_APM_MODE_CONFIG));
     return mode != null ? mode : V1;
   }
 
   /** Like {@link #resolve}, but logs a warning for an unknown value. */
   static CloudWatchApmMode resolveAndWarn(ConfigProperties configProps) {
-    String value = configProps.getString(CLOUDWATCH_APM_MODE_CONFIG);
+    String value = configProps.getString(OTEL_AWS_CW_APM_MODE_CONFIG);
     CloudWatchApmMode mode = parse(value);
     if (mode == null) {
       logger.log(
           Level.WARNING,
-          "Invalid CLOUDWATCH_APM_MODE (cloudwatch.apm.mode) value \"{0}\"; expected v1, dual or"
+          "Invalid OTEL_AWS_CW_APM_MODE (otel.aws.cw.apm.mode) value \"{0}\"; expected v1, dual or"
               + " v2. Using v1.",
           value);
       return V1;

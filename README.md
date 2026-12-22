@@ -30,7 +30,7 @@ redeploy. This feature is opt-in and disabled by default. See the
 ## Application Signals with OpenTelemetry span metrics
 
 With Application Signals enabled, the agent can also emit OpenTelemetry span metrics from the bundled
-[CloudWatch plugin for OpenTelemetry](cloudwatch-plugin-otel/README.md). Set `CLOUDWATCH_APM_MODE` to
+[CloudWatch plugin for OpenTelemetry](cloudwatch-plugin-otel/README.md). Set `OTEL_AWS_CW_APM_MODE` to
 `v1` (default: Application Signals metrics only), `dual` (both), or `v2` (span metrics only). See
 [Application Signals with OpenTelemetry span metrics](docs/application-signals-span-metrics.md).
 

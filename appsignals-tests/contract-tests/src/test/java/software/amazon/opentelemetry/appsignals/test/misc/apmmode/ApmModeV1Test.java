@@ -24,7 +24,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import software.amazon.opentelemetry.appsignals.test.utils.AppSignalsConstants;
 
 /**
- * CLOUDWATCH_APM_MODE=v1 with an OTLP metrics exporter: the bundled plugin stays unwired, because
+ * OTEL_AWS_CW_APM_MODE=v1 with an OTLP metrics exporter: the bundled plugin stays unwired, because
  * the agent jar carries it without its own SPI registrations. Spans are not marked and no span
  * metrics are exported.
  */

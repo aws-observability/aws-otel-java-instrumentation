@@ -12,9 +12,9 @@ The agent can emit two sets of request metrics:
 Both are generated in-process from 100% of spans, before trace sampling. The agent bundles the
 plugin, so one setting selects which set is emitted.
 
-## Choose the metrics: `CLOUDWATCH_APM_MODE`
+## Choose the metrics: `OTEL_AWS_CW_APM_MODE`
 
-Set `CLOUDWATCH_APM_MODE` (or the system property `-Dcloudwatch.apm.mode`) next to
+Set `OTEL_AWS_CW_APM_MODE` (or the system property `-Dotel.aws.cw.apm.mode`) next to
 `OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true`. Values are case-insensitive.
 
 | Mode | Application Signals metrics (`:4316`) | Span metrics `traces.span.metrics.*` (`:4318`) | Traces (default, when neither `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` nor `OTEL_EXPORTER_OTLP_ENDPOINT` is set) | Defaults it sets (only when unset) |
@@ -25,7 +25,7 @@ Set `CLOUDWATCH_APM_MODE` (or the system property `-Dcloudwatch.apm.mode`) next 
 
 ```shell
 OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true
-CLOUDWATCH_APM_MODE=dual
+OTEL_AWS_CW_APM_MODE=dual
 
 java -javaagent:/path/to/aws-opentelemetry-agent.jar -jar app.jar
 ```
@@ -35,7 +35,7 @@ service), point the endpoints at it as usual, for example:
 
 ```shell
 OTEL_AWS_APPLICATION_SIGNALS_ENABLED=true
-CLOUDWATCH_APM_MODE=dual
+OTEL_AWS_CW_APM_MODE=dual
 OTEL_AWS_APPLICATION_SIGNALS_EXPORTER_ENDPOINT=http://cloudwatch-agent.amazon-cloudwatch:4316/v1/metrics
 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://cloudwatch-agent.amazon-cloudwatch:4316/v1/traces
 OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://cloudwatch-agent.amazon-cloudwatch:4318/v1/metrics
@@ -136,7 +136,7 @@ Use the usual OpenTelemetry settings to trim what you do not need, for example
 ## The standalone plugin jar loaded as an extension
 
 You do not need the standalone plugin jar: the agent bundles the plugin. If it is still loaded as
-an agent extension (`OTEL_JAVAAGENT_EXTENSIONS`) with `CLOUDWATCH_APM_MODE` set to `dual` or `v2`,
+an agent extension (`OTEL_JAVAAGENT_EXTENSIONS`) with `OTEL_AWS_CW_APM_MODE` set to `dual` or `v2`,
 the agent wires the span metrics and the extension stands down (it logs `Span metrics: wired by the
 host distribution ...`): span metrics are counted once and the sampler is wrapped once. The
 extension's classes resolve to the copy bundled in the agent, so the bundled plugin version is the

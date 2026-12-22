@@ -81,7 +81,7 @@ Add the jar to the agent's extensions list:
 OTEL_JAVAAGENT_EXTENSIONS=/path/to/cloudwatch-plugin-otel-0.1.0.jar
 ```
 
-The ADOT Java agent bundles this plugin. With Application Signals, set `CLOUDWATCH_APM_MODE=dual` or
+The ADOT Java agent bundles this plugin. With Application Signals, set `OTEL_AWS_CW_APM_MODE=dual` or
 `v2` instead of loading this jar as an extension; see
 [Application Signals with OpenTelemetry span metrics](../docs/application-signals-span-metrics.md).
 Do not load this jar as an extension of the ADOT Java agent in the default mode (`v1`), with any

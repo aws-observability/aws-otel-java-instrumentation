@@ -212,7 +212,7 @@ public class ScopeBasedPeriodicMetricReader implements MetricReader {
                 exportingMetrics.add(metricDatum);
               }
             }
-            // With a standard metrics exporter configured (for example CLOUDWATCH_APM_MODE=dual),
+            // With a standard metrics exporter configured (for example OTEL_AWS_CW_APM_MODE=dual),
             // other scopes have data while the registered ones may not; skip sending an empty
             // request to the Application Signals endpoint.
             if (exportingMetrics.isEmpty()) {
