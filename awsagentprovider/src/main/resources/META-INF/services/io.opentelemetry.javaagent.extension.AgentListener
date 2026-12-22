@@ -14,3 +14,4 @@
 #
 
 software.amazon.opentelemetry.javaagent.providers.AwsJmxRulesInstaller
+software.amazon.opentelemetry.javaagent.providers.AwsSpanMetricsBindingAgentListener
