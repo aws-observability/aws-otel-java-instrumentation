@@ -32,6 +32,9 @@ dependencies {
   compileOnly("com.google.code.findbugs:jsr305:3.0.2")
   testImplementation("io.opentelemetry:opentelemetry-sdk")
   testImplementation("io.opentelemetry:opentelemetry-exporter-otlp-common")
+  testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
+  // Decodes exported payloads in tests
+  testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.3.2-alpha")
   testImplementation(platform("org.junit:junit-bom:5.9.2"))
   testImplementation("org.junit.jupiter:junit-jupiter-api")
   testImplementation("org.junit.jupiter:junit-jupiter-engine")

@@ -17,6 +17,7 @@ package software.amazon.opentelemetry.javaagent.providers;
 
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
@@ -56,6 +57,12 @@ class UdpSender {
     }
   }
 
+  /**
+   * Sends data as a single datagram.
+   *
+   * @throws UncheckedIOException if the datagram could not be sent, e.g. because it exceeds the
+   *     65,507 byte UDP limit
+   */
   public void send(byte[] data) {
     if (socket == null) {
       logger.log(Level.WARNING, "UdpSender socket is null. Cannot send data.");
@@ -65,7 +72,9 @@ class UdpSender {
     try {
       socket.send(packet);
     } catch (IOException e) {
-      logger.log(Level.SEVERE, "Exception while sending data.", e);
+      // Rethrow so the caller can report the failure and carry on with its remaining datagrams
+      throw new UncheckedIOException(
+          "Exception while sending " + data.length + " byte UDP datagram", e);
     }
   }
 
