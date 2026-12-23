@@ -307,6 +307,14 @@ jobs:
         with:
           name: aws-opentelemetry-java-layer.zip
           path: lambda-layer/build/distributions/aws-opentelemetry-java-layer.zip
+      # Compares the new layer with the layer.zip of the latest GitHub release and fails this step
+      # when the unzipped size grew more than 10%. Non-blocking: it flags the commit in the job
+      # summary but does not fail the main build.
+      - name: Check Lambda layer size
+        continue-on-error: true
+        uses: aws-observability/aws-application-signals-test-framework/.github/actions/check-lambda-layer-size@7d8f73f88bd14acf6aaad088d50c77a9ed28d190
+        with:
+          layer_zip: lambda-layer/build/distributions/aws-opentelemetry-java-layer.zip
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@a03048d87541d1d9fcf2ecf528a4a65ba9bd7838 #v5.0.0
         with:
